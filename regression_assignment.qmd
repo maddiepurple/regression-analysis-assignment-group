@@ -108,6 +108,8 @@ pct <- function(x) sprintf("%.1f%%", 100 * x)
 
 **Published report (Posit Connect Cloud):** <https://01a29caa-0fe7-0161-9c43-e74e11f176df.share.connect.posit.cloud/>
 
+**Evaluation checklist and answer key:** <https://github.com/maddiepurple/regression-analysis-assignment-group/blob/main/EVALUATION.md>
+
 # Introduction {.unnumbered}
 
 This group report has two analyses, each organised by the assignment Parts A to E:
