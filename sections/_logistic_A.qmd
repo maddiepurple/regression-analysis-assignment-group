@@ -1,0 +1,130 @@
+### Introduction
+
+Adolescents with intellectual disability, who in Malaysia are registered as *Orang Kurang Upaya* (OKU, persons with disabilities), have specific health-care needs. The knowledge and attitudes of the healthcare providers who see them shape the quality of that care. This report analyses a cross-sectional survey of `r n_all` healthcare providers in the outpatient clinics of Hospital Pakar Universiti Sains Malaysia (HPUSM). Each respondent's **knowledge** and **attitude** towards adolescents with intellectual disability were classified as *good* or *poor*.
+
+The two are analysed as **separate binary outcomes**. Outcome 1 is knowledge. Outcome 2 is attitude, with knowledge entered as one of the factors that may influence attitude, following the common knowledge-attitude framework in which better knowledge is expected to support more positive attitudes. Because both outcomes are binary, logistic regression is used to estimate which personal, professional, training and contact characteristics are associated with each [@hosmer2013].
+
+The work follows the RREAAAPP framework: **R**eason (research problem and plan), **R**ead (import and cleaning), **E**xplore (descriptive analysis), **A**ssume (logistic-regression assumptions), **A**pply (univariable, multiple and interaction models), **A**ssess (diagnostics and model fit), **P**resent (this report) and **P**ublish (GitHub and Posit Connect). All analyses were done in R [@rcore] with the tidyverse [@wickham2019], gtsummary [@sjoberg2021], car [@fox2019], ggeffects [@ludecke2018], performance [@ludecke2021], pROC [@robin2011] and rms [@harrell2015].
+
+
+### Research Objectives
+
+**Research questions.**
+
+1. Which demographic, professional and training factors are associated with good knowledge of adolescents with intellectual disability among healthcare providers at HPUSM outpatient clinics?
+2. Which factors, including knowledge, are associated with a good attitude towards these adolescents?
+
+**Specific objectives**
+
+1. To describe the characteristics, knowledge level and attitude level of the respondents.
+2. To estimate the crude association between each characteristic and good knowledge, and between each characteristic (including knowledge) and good attitude (univariable logistic regression).
+3. To estimate adjusted associations with each outcome, controlling for potential confounders (multiple logistic regression).
+4. To test pre-specified interactions: for knowledge, profession × department and adolescence course × treated OKU patients; for attitude, knowledge × treated OKU patients.
+5. To evaluate model assumptions, influential observations, fit, discrimination and calibration for both outcomes.
+
+**Statistical hypotheses.** For each predictor *j* in a model, with $\beta_j$ the change in log-odds of the outcome (good knowledge, or good attitude):
+
+- $H_0: \beta_j = 0$ (no association; OR = 1) versus $H_1: \beta_j \neq 0$.
+
+For each interaction term:
+
+- $H_0: \beta_{\text{interaction}} = 0$ (the association of one predictor does not depend on the other) versus $H_1: \beta_{\text{interaction}} \neq 0$.
+
+All tests are two-sided with significance level $\alpha$ = `r alpha`; all intervals are `r 100 * conf_level`% confidence intervals.
+
+**Why logistic regression.** The outcome has two categories (good = 1, poor = 0). Logistic regression models the log-odds of the event as a linear function of predictors, keeps predicted probabilities between 0 and 1, accommodates continuous and categorical predictors, and yields odds ratios that are adjusted for the other variables in the model [@hosmer2013].
+
+**Statistical analysis plan.**
+
+| Step | Purpose |
+|------|---------|
+| Descriptive statistics | Describe the sample, outcome prevalence and the distribution of each predictor; identify sparse categories |
+| Data visualisation | Show distributions, outliers and crude relationships with the outcome |
+| Correlation analysis | Screen for strongly related predictors (a first look only; formal checking uses VIF) |
+| Univariable logistic regression | Crude odds ratio for each predictor |
+| Multiple logistic regression | Adjusted odds ratios; predictors chosen a priori, not by p-value |
+| Interaction analysis | Test pre-specified effect modification and show it on the probability scale |
+| Model diagnostics | Check linearity, collinearity, separation, influence (Cook's distance, DFBETAS, leverage) |
+| Model comparison | Compare models with AIC, McFadden pseudo-R², AUC, Brier score and likelihood-ratio tests |
+
+**Proposed models.**
+
+*Outcome 1 (knowledge):*
+
+- Univariable: $\text{logit}\,P(\text{good}) = \beta_0 + \beta_1 X_j$ for each of `r length(univ_predictors)` predictors.
+- Multiple (main effects): `r deparse1(f_main)`.
+- Interaction 1 (primary): main effects + profession × department.
+- Interaction 2 (secondary, exploratory): main effects + adolescence course × treated OKU patients.
+
+*Outcome 2 (attitude):*
+
+- Univariable: each of `r length(att_univ_predictors)` predictors, including knowledge.
+- Multiple (main effects): `r deparse1(f_att_main)`. With only `r sum(dat$attitude_bin == 0)` poor-attitude respondents, this model is deliberately small and chosen a priori: knowledge (the exposure of interest), age and gender (demographic confounders), profession (professional training), and treating OKU patients and having an OKU family member (contact with persons with disabilities, which is linked to more positive attitudes). Marital status is not included because only `r sum(dat$marital_gp == "Single/others" & dat$attitude == "Poor")` single/other respondent had a poor attitude, and education is not included because it overlaps with profession.
+- Interaction: main effects + knowledge × treated OKU patients (does the knowledge-attitude association differ with clinical contact?).
+
+### Dataset Description
+
+::: {#stbl-dictionary}
+
+```{r}
+#| label: dictionary-table
+dictionary <- tibble::tribble(
+  ~Variable, ~`SPSS name`, ~Type, ~Coding, ~Role,
+  "knowledge", "KNOWLEDGE", "Binary", "0 = Poor, 1 = Good", "Outcome 1; predictor of attitude",
+  "age", "AGE", "Continuous", "Years", "Predictor / confounder",
+  "years_service", "YEARSOFSERVICES", "Continuous", "Years", "Sensitivity analysis (collinear with age)",
+  "gender", "GENDER", "Binary", "Female (ref), Male", "Predictor / confounder",
+  "marital_status", "MARITALSTATUS", "Nominal", "Single, Married, Others", "Descriptive only",
+  "marital_gp", "MARITAL_GP", "Binary", "Single/others (ref), Married", "Predictor / confounder",
+  "edu_gp", "EDU_GP", "Ordinal", "Certificate (ref), Diploma, Degree and above", "Sensitivity analysis (collinear with profession)",
+  "prof_gp", "PROF_GP3", "Binary", "Non-doctor (ref), Doctor", "Predictor; effect modifier",
+  "dept_group", "DEPT_GROUP", "Binary", "Surgical (ref), Non-surgical", "Predictor; effect modifier",
+  "adolescence_course", "ADOLESCENCECOURSE", "Binary", "No (ref), Yes", "Predictor (training)",
+  "oku_course", "OKUCOURSE", "Binary", "No (ref), Yes", "Predictor (training)",
+  "treat_oku", "TREATOKU", "Binary", "No (ref), Yes", "Predictor (experience); effect modifier",
+  "family_oku", "FAMILYOKU", "Binary", "No (ref), Yes", "Predictor (personal exposure)",
+  "attitude", "ATTITUDE", "Binary", "0 = Poor, 1 = Good", "Outcome 2"
+)
+gt::gt(dictionary)
+```
+
+Data dictionary of the analysis dataset
+
+:::
+
+The SPSS file contains `r raw_dims[1]` rows and `r raw_dims[2]` columns. After removing `r n_empty_rows` completely empty rows, there are **`r n_all` respondents**. There are two binary outcomes: knowledge (good = 1, the event; poor = 0) and attitude (good = 1, the event; poor = 0). There are two continuous predictors (age and years of service) and nine categorical predictors, and knowledge is also a predictor of attitude (@stbl-dictionary). Attitude is not used as a predictor of knowledge, because the study's framework treats knowledge as coming before attitude.
+
+### Data Generation and Preparation
+
+**No data were simulated.** The group supplied a real dataset, so `R/logistic/01_generate_data.R` only preserves it: it records an MD5 checksum of the untouched `.sav` file (`r raw_md5`), writes a plain CSV copy and exports the SPSS codebook.
+
+Cleaning (`R/logistic/02_import_clean.R`) did the following, and every decision is logged in `outputs/tables/cleaning_checks.csv`:
+
+1. Removed `r n_empty_rows` rows in which every variable was blank (SPSS padding rows).
+2. Removed `PRE_1` to `PRE_4`. These are *predicted probabilities* saved by SPSS from earlier regression runs. They are model outputs, not measurements, and would leak outcome information.
+3. Converted all categorical variables to factors with an explicit reference category (the first level in @stbl-dictionary).
+4. Kept `MARITAL_GP` from the source file, which merges the `r sum(dat$marital_status == "Others")` "Others" respondents with "Single".
+
+::: {#stbl-cleaning}
+
+```{r}
+#| label: cleaning-table
+gt::gt(checks) |> gt::cols_label(check = "Check", result = "Result")
+```
+
+Data validation checks
+
+:::
+
+All validation checks passed (@stbl-cleaning): there are no duplicate IDs, no out-of-range ages or service years, and no one would have started work before 18. `r checks$result[5]` rows share an identical profile with another respondent; they have different IDs, and with mostly binary variables such matches are expected by chance, so they were kept.
+
+**Missing data.** After removing the empty rows, there are `r sum(is.na(dat))` missing values (`r n_complete` of `r n_all` rows complete). No imputation was needed, and every model uses the same `r n_all` respondents, which also makes the likelihood-ratio comparisons valid.
+
+**Structural relationships found during inspection.** Age and years of service are almost the same information (r = `r sprintf("%.2f", cor_age_service)`). Every doctor has a degree (`r edu_by_prof["Degree and above", "Doctor"]` of `r sum(dat$prof_gp == "Doctor")`), so education and profession overlap heavily. The main model therefore uses age and profession, and the alternatives are tested in sensitivity analyses.
+
+```{r}
+#| label: show-clean-data
+#| code-fold: true
+dplyr::glimpse(dat)
+```
+

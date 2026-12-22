@@ -1,0 +1,196 @@
+### Exploratory Data Analysis
+
+The exploratory analysis describes the sample, looks for unusual values, and examines crude relationships between each predictor and the outcome before any model is fitted. Of the `r n_all` respondents, **`r n_good` (`r pct(n_good / n_all)`) had good knowledge** and `r n_poor` (`r pct(n_poor / n_all)`) had poor knowledge. Poor knowledge is therefore the smaller group, which limits how many parameters the models can support.
+
+### Descriptive Statistics
+
+::: {#stbl-continuous}
+
+```{r}
+#| label: continuous-table
+cont_summary |>
+  gt::gt() |>
+  gt::fmt_number(-c(variable, n), decimals = 2) |>
+  gt::cols_label(variable = "Variable", n = "n", mean = "Mean", sd = "SD",
+                 median = "Median", q1 = "Q1", q3 = "Q3", iqr = "IQR",
+                 min = "Min", max = "Max", skewness = "Skewness")
+```
+
+Summary statistics for continuous variables
+
+:::
+
+::: {#stbl-categorical}
+
+```{r}
+#| label: categorical-table
+cat_summary |>
+  gt::gt(groupname_col = "variable") |>
+  gt::fmt_number(proportion, decimals = 3) |>
+  gt::fmt_number(percent, decimals = 1) |>
+  gt::cols_label(level = "Category", frequency = "Frequency",
+                 proportion = "Proportion", percent = "Percent", missing = "Missing")
+```
+
+Frequencies, proportions and percentages of categorical variables
+
+:::
+
+```{r}
+#| label: tbl-table1
+#| tbl-cap: "Table 1. Overall characteristics of the respondents (n = 258)"
+table1
+```
+
+```{r}
+#| label: tbl-table2
+#| tbl-cap: "Table 2. Characteristics by knowledge level (row percentages)"
+table2
+```
+
+**Interpretation.** The mean age was `r sprintf("%.1f", cont_summary$mean[1])` years (SD `r sprintf("%.1f", cont_summary$sd[1])`) and the median service length `r cont_summary$median[2]` years (IQR `r cont_summary$q1[2]` to `r cont_summary$q3[2]`); both are mildly right-skewed (@stbl-continuous). Most respondents were female (`r pct(mean(dat$gender == "Female"))`), married (`r pct(mean(dat$marital_gp == "Married"))`) and non-doctors (`r pct(mean(dat$prof_gp == "Non-doctor"))`). Formal training was uncommon: `r pct(mean(dat$adolescence_course == "Yes"))` had attended an adolescence course and only `r pct(mean(dat$oku_course == "Yes"))` (`r sum(dat$oku_course == "Yes")` people) an OKU course (@tbl-table1). Crude comparisons (@tbl-table2) show the proportion with good knowledge was lower among men and higher among married respondents, those in non-surgical departments and those with more education; age and service length differed little between knowledge groups. These are unadjusted comparisons and are tested formally below.
+
+#### Outcome 2: attitude
+
+Of the `r n_all` respondents, **`r sum(dat$attitude_bin == 1)` (`r pct(mean(dat$attitude_bin))`) had a good attitude** and only `r sum(dat$attitude_bin == 0)` (`r pct(1 - mean(dat$attitude_bin))`) a poor attitude.
+
+::: {#atbl-table2-att}
+
+```{r}
+#| label: table2-att
+table2_att
+```
+
+Characteristics, including knowledge, by attitude level (row percentages). Attitude counterpart of Table 2.
+
+:::
+
+**Interpretation.** A good attitude was more common among respondents with good knowledge (`r pct(know_att_tab["Good", "Good"] / sum(know_att_tab["Good", ]))`) than among those with poor knowledge (`r pct(know_att_tab["Poor", "Good"] / sum(know_att_tab["Poor", ]))`), and among doctors, degree holders, staff who had treated OKU patients and staff with an OKU family member (@atbl-table2-att). Several poor-attitude cells are very small: only `r sum(dat$prof_gp == "Doctor" & dat$attitude == "Poor")` doctors, `r sum(dat$family_oku == "Yes" & dat$attitude == "Poor")` respondent with an OKU family member and `r sum(dat$marital_gp == "Single/others" & dat$attitude == "Poor")` single/other respondent had a poor attitude. Estimates for these groups will be imprecise.
+
+### Histograms
+
+```{r}
+#| label: fig-hist
+#| fig-cap: "Histograms of age and years of service (dashed line = mean, solid line = median)"
+#| fig-width: 10
+fig_hist
+```
+
+```{r}
+#| label: fig-hist-outcome
+#| fig-cap: "Histograms of age and years of service by knowledge level"
+#| fig-width: 10
+fig_hist_outcome
+```
+
+**Interpretation.** Both distributions are unimodal and mildly right-skewed (skewness `r sprintf("%.2f", cont_summary$skewness[1])` for age and `r sprintf("%.2f", cont_summary$skewness[2])` for service), with the mean slightly above the median (@fig-hist). Ages run from `r min(dat$age)` to `r max(dat$age)` years and service from `r min(dat$years_service)` to `r max(dat$years_service)` years; there are no implausible extremes. The good- and poor-knowledge groups overlap almost completely (@fig-hist-outcome), which suggests age and service carry little information about knowledge on their own.
+
+### Box Plots
+
+```{r}
+#| label: fig-box-outcome
+#| fig-cap: "Box plots of age and years of service by knowledge level, with individual respondents"
+fig_box_outcome
+```
+
+```{r}
+#| label: fig-box-groups
+#| fig-cap: "Box plots of age and years of service by profession, gender and department, split by knowledge"
+#| fig-height: 11
+fig_box_groups
+```
+
+**Interpretation.** Median age and service were similar in the two knowledge groups (@fig-box-outcome), with comparable spread and only a few points beyond the whiskers, all within plausible ranges. By group (@fig-box-groups), doctors were clearly younger than non-doctors (mean `r sprintf("%.1f", mean(dat$age[dat$prof_gp == "Doctor"]))` vs `r sprintf("%.1f", mean(dat$age[dat$prof_gp == "Non-doctor"]))` years). This matters later: because profession is related to age, the crude and adjusted profession estimates can differ.
+
+```{r}
+#| label: fig-box-attitude
+#| fig-cap: "Box plots of age and years of service by attitude level"
+fig_box_attitude
+```
+
+**Interpretation (attitude).** Age and service length were similar in the two attitude groups (@fig-box-attitude), with median age `r median(dat$age[dat$attitude == "Good"])` years for good and `r median(dat$age[dat$attitude == "Poor"])` years for poor attitude.
+
+### Scatter Plots
+
+```{r}
+#| label: fig-scatter
+#| fig-cap: "Years of service against age, coloured by knowledge level, with a loess smoother"
+fig_scatter
+```
+
+**Interpretation.** Years of service rises almost linearly with age (Pearson r = `r sprintf("%.2f", pearson_test$estimate)`, 95% CI `r sprintf("%.2f to %.2f", pearson_test$conf.int[1], pearson_test$conf.int[2])`), with no marked curvature and no outlying points (@fig-scatter). Good- and poor-knowledge respondents are spread across the whole cloud. The two variables measure nearly the same thing, so entering both in one model would inflate the standard errors.
+
+### Bar Plots
+
+```{r}
+#| label: fig-bar-freq
+#| fig-cap: "Frequencies (and percentages) of each categorical variable"
+#| fig-width: 11
+#| fig-height: 7.5
+fig_bar_freq
+```
+
+```{r}
+#| label: fig-bar-prop
+#| fig-cap: "Proportion of respondents with good knowledge within each category"
+#| fig-width: 11
+#| fig-height: 7.5
+fig_bar_prop
+```
+
+**Interpretation.** Several categories are small (@fig-bar-freq): OKU course attendees (`r sum(dat$oku_course == "Yes")`), single/other respondents (`r sum(dat$marital_gp == "Single/others")`) and respondents with poor attitude (`r sum(dat$attitude == "Poor")`). Small groups produce wide confidence intervals. In @fig-bar-prop, the proportion with good knowledge was highest among OKU course attendees (`r pct(mean(dat$knowledge[dat$oku_course == "Yes"]))`) and lowest among respondents with a poor attitude (`r pct(mean(dat$knowledge[dat$attitude == "Poor"]))`) and among men (`r pct(mean(dat$knowledge[dat$gender == "Male"]))`).
+
+```{r}
+#| label: fig-bar-prop-att
+#| fig-cap: "Proportion of respondents with good attitude within each category, including knowledge"
+#| fig-width: 11
+#| fig-height: 7.5
+fig_bar_prop_att
+```
+
+**Interpretation (attitude).** Good attitude was close to universal among doctors (`r pct(mean(dat$attitude_bin[dat$prof_gp == "Doctor"]))`) and respondents with an OKU family member (`r pct(mean(dat$attitude_bin[dat$family_oku == "Yes"]))`), and lowest among certificate holders (`r pct(mean(dat$attitude_bin[dat$edu_gp == "Certificate (Sijil)"]))`) and respondents with poor knowledge (`r pct(mean(dat$attitude_bin[dat$knowledge_f == "Poor"]))`) (@fig-bar-prop-att).
+
+### Correlation Matrices
+
+::: {#stbl-cor-cont}
+
+```{r}
+#| label: cor-cont-table
+tibble::tibble(
+  Pair = "Age vs years of service",
+  Pearson = pearson_cont[1, 2], Spearman = spearman_cont[1, 2],
+  `Pearson 95% CI` = sprintf("%.2f to %.2f", pearson_test$conf.int[1], pearson_test$conf.int[2]),
+  `p-value` = fmt_p(pearson_test$p.value)
+) |> gt::gt() |> gt::fmt_number(c(Pearson, Spearman), decimals = 3)
+```
+
+Pearson and Spearman correlation between the two continuous predictors
+
+:::
+
+```{r}
+#| label: fig-corr
+#| fig-cap: "Spearman correlation heatmap of all predictors (binary variables coded 0/1; education as ordinal 0-2)"
+#| fig-width: 9
+#| fig-height: 7.5
+fig_corr
+```
+
+::: {#stbl-cor-pairs}
+
+```{r}
+#| label: cor-pairs-table
+cor_pairs |>
+  dplyr::filter(abs(spearman_rho) >= 0.3) |>
+  gt::gt() |>
+  gt::fmt_number(c(spearman_rho, pearson_r), decimals = 2) |>
+  gt::cols_label(var1 = "Variable 1", var2 = "Variable 2",
+                 spearman_rho = "Spearman rho", pearson_r = "Pearson r", strength = "Strength")
+```
+
+Predictor pairs with at least a moderate correlation (|rho| >= 0.3)
+
+:::
+
+**Interpretation.** Pearson correlation is used for the two continuous predictors because their relationship is linear and their distributions are only mildly skewed; Spearman correlation is used across all predictors because most are binary or ordinal (for two binary variables it equals the phi coefficient). `r sum(abs(cor_pairs$spearman_rho) >= 0.7)` pairs are very strong (|rho| >= 0.7): age with years of service (rho = `r sprintf("%.2f", cor_pairs$spearman_rho[1])`) and being a doctor with education (rho = `r sprintf("%.2f", cor_pairs$spearman_rho[2])`). Being a doctor is also strongly and negatively correlated with age and years of service, because doctors were younger. The adolescence and OKU courses are moderately correlated, and the remaining pairs are weak (|rho| < 0.3; @stbl-cor-pairs, @fig-corr). Pairwise correlations cannot detect collinearity involving several variables at once, so this was checked formally with variance inflation factors (@sec-assumptions).
+

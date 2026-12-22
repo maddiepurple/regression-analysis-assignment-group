@@ -1,0 +1,202 @@
+### Regression table
+
+```{r}
+#| label: tbl-linear-results
+#| tbl-cap: "Multiple linear regression of quality of life: Model 1 (main effects) and Model 2 (with interaction)"
+
+lin_labels <- list(years_working ~ "Years working",
+                   phys_activity ~ "Physical activity",
+                   obesity ~ "Obesity")
+
+tbl_lin1 <- tbl_regression(lin_m1, label = lin_labels) %>%
+  modify_column_unhide(std.error) %>%
+  add_glance_table(include = c(r.squared, adj.r.squared, statistic, p.value, nobs))
+
+tbl_lin2 <- tbl_regression(lin_m2, label = lin_labels) %>%
+  modify_column_unhide(std.error) %>%
+  add_glance_table(include = c(r.squared, adj.r.squared, statistic, p.value, nobs))
+
+tbl_merge(list(tbl_lin1, tbl_lin2),
+          tab_spanner = c("**Model 1**", "**Model 2**")) %>%
+  modify_header(label = "**Variable**") %>%
+  modify_source_note("Beta = regression coefficient (change in mean QOL); SE = standard error; CI = confidence interval. 'statistic' = overall F statistic.") %>%
+  as_gt()
+```
+
+### Interaction plot
+
+```{r}
+#| label: prediction-grids
+
+grid_lin <- expand_grid(
+  phys_activity = seq(0, 10, by = 0.1),
+  obesity = factor(c("not obese", "obese"), levels = c("not obese", "obese")),
+  years_working = mean(dataset1$years_working)
+)
+
+# Linear: predicted QOL with 95% confidence interval
+pred_lin <- bind_cols(grid_lin, as_tibble(predict(lin_m2, newdata = grid_lin,
+                                              interval = "confidence")))
+
+```
+
+```{r}
+#| label: fig-interaction-linear
+#| fig-cap: "Predicted QOL against physical activity score for obese and non-obese workers (linear Model 2, years working held at its mean; shaded bands = 95% CI). Tick marks along the bottom show each worker's observed activity score (top row = obese, bottom row = not obese), so you can see where the lines rest on sparse data"
+
+p_int_lin <- ggplot(pred_lin, aes(phys_activity, fit, colour = obesity, fill = obesity)) +
+  geom_ribbon(aes(ymin = lwr, ymax = upr), alpha = 0.2, colour = NA) +
+  geom_line(linewidth = 1.2) +
+  # observed activity scores by group, so sparse regions are visible
+  geom_point(data = dataset1,
+             aes(x = phys_activity,
+                 y = min(pred_lin$lwr) - if_else(obesity == "obese", 1, 3),
+                 colour = obesity),
+             inherit.aes = FALSE, shape = "|", size = 3, alpha = 0.6) +
+  scale_colour_manual(values = obesity_colours) +
+  scale_fill_manual(values = obesity_colours) +
+  labs(x = "Physical activity score (0-10)", y = "Predicted QOL",
+       colour = NULL, fill = NULL)
+p_int_lin
+```
+
+#### Interactive version
+
+Hover over the lines to read the predicted QOL at any activity score.
+
+```{r}
+#| label: fig-interaction-interactive
+#| fig-cap: "Interactive version of the linear interaction plot: predicted QOL by physical activity and obesity (hover to read values)"
+#| fig-height: 5
+
+ggplotly(p_int_lin)
+```
+
+### Interpretation
+
+```{r}
+#| label: slopes
+#| code-summary: "Compute group-specific slopes and key quantities"
+
+b_lin <- coef(lin_m2)
+slope_lin_nonobese <- b_lin["phys_activity"]
+slope_lin_obese <- b_lin["phys_activity"] + b_lin["phys_activity:obesityobese"]
+p_lin_int <- tidy(lin_m2) %>% filter(term == "phys_activity:obesityobese") %>% pull(p.value)
+
+# Activity score at which the obese and non-obese lines cross
+cross_lin <- -b_lin["obesityobese"] / b_lin["phys_activity:obesityobese"]
+```
+
+```{r}
+#| label: tbl-linear-slopes
+#| tbl-cap: "Linear Model 2: physical activity slope (change in mean QOL per 1-point increase in activity) in each obesity group, adjusted for years working"
+
+# Slope for obese workers = phys_activity + interaction.
+# Its SE combines both variances and their covariance: Var(a + b) = Var(a) + Var(b) + 2Cov(a, b)
+V <- vcov(lin_m2)
+se_nonobese <- sqrt(V["phys_activity", "phys_activity"])
+se_obese <- sqrt(V["phys_activity", "phys_activity"] +
+                   V["phys_activity:obesityobese", "phys_activity:obesityobese"] +
+                   2 * V["phys_activity", "phys_activity:obesityobese"])
+t_crit <- qt(0.975, df = df.residual(lin_m2))
+
+lin_slopes <- tibble(
+  Group = c("Not obese", "Obese"),
+  Slope = c(slope_lin_nonobese, slope_lin_obese),
+  SE = c(se_nonobese, se_obese)
+) %>%
+  mutate(`95% CI lower` = Slope - t_crit * SE,
+         `95% CI upper` = Slope + t_crit * SE,
+         `p value` = 2 * pt(abs(Slope / SE), df = df.residual(lin_m2), lower.tail = FALSE))
+
+lin_int_ci <- confint(lin_m2)["phys_activity:obesityobese", ]
+
+lin_slopes %>%
+  add_row(Group = "Difference (obese minus not obese) = interaction",
+          Slope = b_lin["phys_activity:obesityobese"],
+          SE = sqrt(V["phys_activity:obesityobese", "phys_activity:obesityobese"]),
+          `95% CI lower` = lin_int_ci[1], `95% CI upper` = lin_int_ci[2],
+          `p value` = p_lin_int) %>%
+  mutate(`p value` = if_else(`p value` < 0.001, "< 0.001", sprintf("%.3f", `p value`))) %>%
+  kable(digits = 2)
+```
+
+```{r}
+#| label: tbl-linear-gap
+#| tbl-cap: "Linear Model 2: difference in mean QOL between obese and non-obese workers (same years working) at selected physical activity scores"
+
+# Obesity gap at activity a = obesity coefficient + a x interaction
+gap_at <- function(a) {
+  L <- c(0, 0, 0, 1, a)                      # (intercept, years, activity, obese, interaction)
+  est <- sum(L * coef(lin_m2))
+  se <- sqrt(drop(t(L) %*% vcov(lin_m2) %*% L))
+  c(estimate = est, low = est - t_crit * se, high = est + t_crit * se)
+}
+
+mean_pa <- mean(dataset1$phys_activity)
+gap_points <- c(min(dataset1$phys_activity[dataset1$obesity == "not obese"]),
+                quantile(dataset1$phys_activity, 0.25), mean_pa,
+                quantile(dataset1$phys_activity, 0.75))
+gap_tbl <- map_dfr(gap_points, ~ as_tibble_row(gap_at(.x))) %>%
+  mutate(`Activity score` = gap_points,
+         Where = c("Lowest non-obese score", "25th percentile", "Sample mean", "75th percentile"),
+         .before = 1)
+gap_mean <- gap_at(mean_pa)
+
+gap_tbl %>%
+  rename(`Obese minus not obese (QOL points)` = estimate,
+         `95% CI lower` = low, `95% CI upper` = high) %>%
+  kable(digits = 2)
+```
+
+```{r}
+#| label: tbl-linear-robust
+#| tbl-cap: "Linear Model 2: the interaction estimate under the main analysis and two sensitivity checks"
+
+# HC3 heteroscedasticity-robust standard error (car::hccm)
+se_hc3 <- sqrt(car::hccm(lin_m2, type = "hc3")["phys_activity:obesityobese", "phys_activity:obesityobese"])
+b_int <- b_lin["phys_activity:obesityobese"]
+drop_ci <- confint(lin_m2_drop)["phys_activity:obesityobese", ]
+
+lin_robust <- tibble(
+  Analysis = c("Main: ordinary least squares, all 400 workers",
+               "Same estimate, HC3 robust standard error",
+               sprintf("Refit without the %d Cook's distance flags", sum(infl_lin$flag_cooks))),
+  Interaction = c(b_int, b_int, coef(lin_m2_drop)["phys_activity:obesityobese"]),
+  `95% CI lower` = c(lin_int_ci[1], b_int - t_crit * se_hc3, drop_ci[1]),
+  `95% CI upper` = c(lin_int_ci[2], b_int + t_crit * se_hc3, drop_ci[2])
+)
+kable(lin_robust, digits = 2)
+```
+
+**Main effects (Model 2):**
+
+- **Years working:** each extra year of work is associated with a `r round(abs(b_lin["years_working"]), 2)`-point **decrease** in mean QOL, holding activity and obesity constant (p < 0.001). Over 10 years this is about `r round(abs(b_lin["years_working"]) * 10, 1)` points.
+- **Physical activity:** in **non-obese** workers, each 1-point increase in activity is associated with a `r round(slope_lin_nonobese, 2)`-point **increase** in mean QOL (p < 0.001).
+- **Obesity:** because of the interaction, the obesity difference depends on the activity score, so it is reported at a typical score (@tbl-linear-gap). At the sample mean activity score of `r round(mean_pa, 2)`, obese workers have a mean QOL `r round(abs(gap_mean["estimate"]), 2)` points **lower** than non-obese workers with the same years worked (95% CI `r round(abs(gap_mean["high"]), 2)` to `r round(abs(gap_mean["low"]), 2)` points lower). The model coefficient of `r round(b_lin["obesityobese"], 2)` is the difference at an activity score of 0, which is an **extrapolation**: no non-obese worker scored below `r min(dataset1$phys_activity[dataset1$obesity == "not obese"])`. The gap shrinks as activity rises and reverses beyond a score of about `r round(cross_lin, 1)`, but only `r sum(dataset1$obesity == "obese" & dataset1$phys_activity > cross_lin)` obese workers are above this level (see the tick marks in @fig-interaction-linear), so the reversal should be read cautiously.
+
+**Interaction:** the interaction term is `r round(b_lin["phys_activity:obesityobese"], 2)` (p `r ifelse(p_lin_int < 0.001, "< 0.001", paste("=", round(p_lin_int, 3)))`). Holding years worked constant, the fitted activity slope is **`r round(b_int, 2)` QOL points steeper in the obese group** (95% CI `r round(lin_int_ci[1], 2)` to `r round(lin_int_ci[2], 2)`): mean QOL is `r round(slope_lin_obese, 2)` points higher per activity point in obese workers (95% CI `r round(lin_slopes[["95% CI lower"]][2], 2)` to `r round(lin_slopes[["95% CI upper"]][2], 2)`) and `r round(slope_lin_nonobese, 2)` points higher in non-obese workers (95% CI `r round(lin_slopes[["95% CI lower"]][1], 2)` to `r round(lin_slopes[["95% CI upper"]][1], 2)`) (@tbl-linear-slopes). Both slopes are significantly above zero, so in these simulated data activity is associated with higher QOL in both groups, and the association is stronger in obese workers. In @fig-interaction-linear the lines converge as activity rises.
+
+**Robustness:** the conclusion does not depend on the modelling choices checked (@tbl-linear-robust). With a heteroscedasticity-robust (HC3) standard error the interaction's 95% CI is `r round(b_int - t_crit * se_hc3, 2)` to `r round(b_int + t_crit * se_hc3, 2)`, and after removing the `r sum(infl_lin$flag_cooks)` observations flagged by Cook's distance the interaction is `r round(coef(lin_m2_drop)["phys_activity:obesityobese"], 2)`. The full-sample model remains the main result.
+
+**Recovery of the true effect:** the simulation set the true interaction at 1.5. The fitted estimate of `r round(b_int, 2)` is close, and its 95% CI (`r round(lin_int_ci[1], 2)` to `r round(lin_int_ci[2], 2)`) includes 1.5, so the model recovered the effect that was built into the data (@tbl-recovery).
+
+**Model 1 vs Model 2:** Model 1 reports a single obesity effect (`r round(coef(lin_m1)["obesityobese"], 2)`) and a single activity slope (`r round(coef(lin_m1)["phys_activity"], 2)`). These average over the two groups and hide the fact that the obesity gap depends on activity level. Model 2 fits significantly better (partial F test p < 0.001) and explains `r round(glance(lin_m2)$r.squared * 100, 1)`% of the variation in QOL, against `r round(glance(lin_m1)$r.squared * 100, 1)`% for Model 1.
+
+**Practical significance:** a 2-point rise in activity (for example from low to moderate) is associated with about `r round(2 * slope_lin_nonobese, 1)` more QOL points in non-obese workers and `r round(2 * slope_lin_obese, 1)` in obese workers. On a 0-100 scale this is a sizeable difference. If the same pattern held in real workers, it would suggest that **physical activity programmes could be associated with the largest QOL gains among obese workers**; because these data are simulated and cross-sectional in form, this is a hypothesis to test, not a causal conclusion.
+
+#### Assumption violations
+
+The diagnostic plots and tests (linearity, normality, homoscedasticity and independence) showed no clear departures from the assumptions in this sample, and the interaction result was unchanged with HC3 robust standard errors, so the estimates and p values can be relied on.
+
+#### Influential points
+
+Refitting without the points flagged by Cook's distance (@tbl-sensitivity) leaves the results essentially unchanged, and the interaction remains significant with HC3 robust standard errors (@tbl-linear-robust).
+
+#### Limitations and suggestions
+
+1. **Dataset 1 is simulated:** its results reflect the chosen parameters, not real workers. They demonstrate the methods, not real-world effects.
+2. **Few obese workers at high activity:** only `r sum(dataset1$obesity == "obese" & dataset1$phys_activity > cross_lin)` obese workers scored above `r round(cross_lin, 1)`, so the predicted reversal of the obesity gap at high activity rests on sparse data.
+3. **Clipping:** activity scores were kept within 0-10, creating small spikes at the limits.
+4. **Suggestions:** test the interaction in real workplace data, centre continuous covariates when using interactions, and present results as group-specific slopes or predicted values.
+

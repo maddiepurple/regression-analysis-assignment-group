@@ -1,0 +1,48 @@
+```{r}
+#| label: fit-linear
+
+lin_m1 <- lm(qol ~ years_working + phys_activity + obesity, data = dataset1)
+lin_m2 <- lm(qol ~ years_working + phys_activity + obesity + phys_activity:obesity,
+             data = dataset1)
+```
+
+The coefficients, standard errors, 95% CIs and p values of both models are presented in @tbl-linear-results (Part E).
+
+### Model comparison
+
+```{r}
+#| label: tbl-compare-linear
+#| tbl-cap: "Linear regression: Model 1 vs Model 2 (partial F test and fit statistics)"
+
+lin_anova <- anova(lin_m1, lin_m2)
+
+bind_rows(glance(lin_m1), glance(lin_m2)) %>%
+  mutate(Model = c("Model 1 (main effects)", "Model 2 (+ interaction)")) %>%
+  select(Model, r.squared, adj.r.squared, sigma, AIC) %>%
+  mutate(`F test p (vs Model 1)` = c(NA, lin_anova$`Pr(>F)`[2])) %>%
+  kable(digits = 4)
+```
+
+The partial F test gives F = `r round(lin_anova$F[2], 2)` and p = `r signif(lin_anova$"Pr(>F)"[2], 3)`. Adding the interaction **significantly improves** the model, raises adjusted R² from `r round(glance(lin_m1)$adj.r.squared, 3)` to `r round(glance(lin_m2)$adj.r.squared, 3)` and lowers AIC. **Model 2 is preferred.**
+
+### Are the true parameters recovered?
+
+Because Dataset 1 is simulated, we know the true values and can check how well the linear model recovers them.
+
+```{r}
+#| label: tbl-recovery
+#| tbl-cap: "Linear Model 2: estimated vs true coefficients"
+
+tibble(
+  term = names(coef(lin_m2)),
+  true_beta = c(55, -0.25, 3, -10, 1.5),
+  estimate = coef(lin_m2),
+  ci_low = confint(lin_m2)[, 1],
+  ci_high = confint(lin_m2)[, 2]
+) %>%
+  mutate(ci_covers_truth = true_beta >= ci_low & true_beta <= ci_high) %>%
+  kable(digits = 3)
+```
+
+Every 95% confidence interval contains the true value, and the estimates are close to the truth.
+

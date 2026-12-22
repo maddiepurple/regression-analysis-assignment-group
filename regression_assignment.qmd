@@ -1,0 +1,178 @@
+---
+title: "Statistical Analysis Assignment: Linear and Logistic Regression with Interaction"
+subtitle: "Linear regression: quality of life among workers (simulated data). Logistic regression: knowledge and attitude of healthcare providers towards adolescents with intellectual disability, HPUSM (real survey data)"
+author:
+  - name: "Dr. Aidil Hasibuan bin Abd Rahman (24203204)"
+  - name: "Dr. Amalina binti Anuar (24203205)"
+  - name: "Dr. Yazreen Najihah binti Mohd Nor (24203206)"
+  - name: "Dr. Madiihah binti Mohamad Nasriff (24203199)"
+date: today
+date-format: "D MMMM YYYY"
+format:
+  html:
+    toc: true
+    toc-depth: 3
+    toc-location: left
+    number-sections: true
+    code-fold: true
+    code-summary: "Show code"
+    code-tools: true
+    embed-resources: true
+    theme: cosmo
+    fig-width: 9
+    fig-height: 5
+    fig-dpi: 150
+    df-print: kable
+crossref:
+  custom:
+    - kind: float
+      key: stbl
+      reference-prefix: "Table S"
+      caption-prefix: "Table S"
+      space-before-numbering: false
+    - kind: float
+      key: atbl
+      reference-prefix: "Table A"
+      caption-prefix: "Table A"
+      space-before-numbering: false
+bibliography: references.bib
+link-citations: true
+execute:
+  echo: true
+  warning: false
+  message: false
+---
+
+```{r}
+#| label: setup
+#| code-summary: "Packages and shared settings"
+
+library(tidyverse)   # data wrangling and plots
+library(here)        # project-relative file paths
+library(gtsummary)   # summary and regression tables
+library(broom)       # tidy model output
+library(corrplot)    # correlation plots
+library(lmtest)      # Breusch-Pagan and Durbin-Watson tests
+library(car)         # variance inflation factor, HC3 standard errors
+library(performance) # pseudo R-squared, Hosmer-Lemeshow
+library(patchwork)   # combine plots
+library(plotly)      # interactive plots
+library(knitr)       # simple tables
+
+theme_set(theme_minimal(base_size = 12))
+options(knitr.kable.NA = "")   # show empty cells instead of NA
+obesity_colours <- c("not obese" = "#2C7FB8", "obese" = "#D95F0E")
+```
+
+```{r}
+#| label: run-analysis
+#| include: false
+source(file.path("R", "logistic", "01_generate_data.R"))
+source(file.path("R", "logistic", "02_import_clean.R"))
+source(file.path("R", "logistic", "03_eda.R"))
+source(file.path("R", "logistic", "04_assumptions.R"))
+source(file.path("R", "logistic", "05_univariable_logistic.R"))
+source(file.path("R", "logistic", "06_multiple_logistic.R"))
+source(file.path("R", "logistic", "07_interactions.R"))
+source(file.path("R", "logistic", "08_diagnostics.R"))
+source(file.path("R", "logistic", "09_tables_figures.R"))
+
+# Helpers for inline reporting
+pfmt <- function(p) ifelse(p < 0.001, "p < 0.001", paste0("p = ", sprintf("%.3f", p)))
+or_txt <- function(tbl, t) {
+  r <- tbl[tbl$term == t, ]
+  sprintf("OR %.2f, 95%% CI %.2f to %.2f, %s", r$or, r$or_low, r$or_high, pfmt(r$p.value))
+}
+cond_txt <- function(tbl, label) {
+  r <- tbl[tbl$contrast == label, ]
+  sprintf("OR %.2f, 95%% CI %.2f to %.2f, %s", r$or, r$or_low, r$or_high, pfmt(r$p))
+}
+n_all  <- nrow(dat)
+n_good <- sum(dat$knowledge == 1)
+n_poor <- sum(dat$knowledge == 0)
+pct <- function(x) sprintf("%.1f%%", 100 * x)
+```
+
+# Group members {.unnumbered}
+
+| Name | Matric number | Main contribution |
+|---|---|---|
+| Dr. Aidil Hasibuan bin Abd Rahman | 24203204 | Review and comparison of analyses |
+| Dr. Amalina binti Anuar | 24203205 | Review and comparison of analyses |
+| Dr. Yazreen Najihah binti Mohd Nor | 24203206 | Logistic regression (Dataset 2) |
+| Dr. Madiihah binti Mohamad Nasriff | 24203199 | Linear regression (Dataset 1) |
+
+**Course:** GDT500 Analisa Pelbagai Variabel (Multivariable Analysis). **Lecturer:** Prof Kim
+
+**GitHub repository:** <https://github.com/maddiepurple/regression-analysis-assignment-group>
+
+# Introduction {.unnumbered}
+
+This group report has two analyses, each organised by the assignment Parts A to E:
+
+1. **Linear regression (Dataset 1, simulated).** Quality of life (QOL, 0-100) of 400 workers, with years working, physical activity and obesity as covariates. Model 2 adds the **physical activity × obesity** interaction.
+2. **Logistic regression (Dataset 2, real survey data).** Knowledge and attitude (good vs poor) of `r nrow(dat)` healthcare providers towards adolescents with intellectual disability in the outpatient clinics of Hospital Pakar Universiti Sains Malaysia (HPUSM), with pre-specified interactions such as **profession × department** and **knowledge × treated OKU patients**.
+
+Each analysis fits a main-effects model and a model with interaction, checks the model assumptions and influential observations, and interprets the results [@musa2024; @katz2011; @kleinbaum2010; @hosmer2013].
+
+
+# Part A: Data Generation
+
+## Linear regression: Dataset 1 (simulated)
+
+{{< include sections/_linear_A.qmd >}}
+
+## Logistic regression: Dataset 2 (real survey data)
+
+{{< include sections/_logistic_A.qmd >}}
+
+# Part B: Exploratory Data Analysis
+
+## Linear regression (Dataset 1)
+
+{{< include sections/_linear_B.qmd >}}
+
+## Logistic regression (Dataset 2)
+
+{{< include sections/_logistic_B.qmd >}}
+
+# Part C: Regression Analysis
+
+## Linear regression (Dataset 1)
+
+{{< include sections/_linear_C.qmd >}}
+
+## Logistic regression (Dataset 2)
+
+{{< include sections/_logistic_C.qmd >}}
+
+# Part D: Model Checking
+
+## Linear regression (Model 2, with Model 1 for comparison)
+
+{{< include sections/_linear_D.qmd >}}
+
+## Logistic regression
+
+{{< include sections/_logistic_D.qmd >}}
+
+# Part E: Results Presentation and Interpretation
+
+## Linear regression (Dataset 1)
+
+{{< include sections/_linear_E.qmd >}}
+
+## Logistic regression (Dataset 2)
+
+{{< include sections/_logistic_E.qmd >}}
+
+# References {.unnumbered}
+
+::: {#refs}
+:::
+
+R packages used include tidyverse [@tidyverse], gtsummary [@gtsummary], broom, corrplot, lmtest, car [@car], performance [@performance], patchwork and plotly (linear regression), and those listed in the logistic regression appendix.
+
+# Appendix: logistic regression code {.unnumbered}
+
+{{< include sections/_logistic_appendix.qmd >}}

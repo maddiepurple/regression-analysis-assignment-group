@@ -1,0 +1,123 @@
+### Summary statistics
+
+```{r}
+#| label: tbl-summary-d1
+#| tbl-cap: "Dataset 1 (linear): summary statistics overall and by obesity"
+
+dataset1 %>%
+  select(-id) %>%
+  tbl_summary(
+    by = obesity,
+    type = all_continuous() ~ "continuous2",
+    statistic = list(
+      all_continuous() ~ c("{mean} ({sd})", "{median} ({p25}, {p75})"),
+      all_categorical() ~ "{n} ({p}%)"
+    ),
+    label = list(qol ~ "Quality of life (0-100)",
+                 years_working ~ "Years working",
+                 phys_activity ~ "Physical activity score (0-10)")
+  ) %>%
+  add_overall() %>%
+  modify_header(label = "**Variable**") %>%
+  as_gt()
+```
+
+Continuous variables are reported as mean (SD) and median (IQR), and categorical variables as n (%). Obese workers are less physically active and have lower QOL.
+
+### Histograms
+
+```{r}
+#| label: fig-hist-d1
+#| fig-cap: "Dataset 1: distributions of continuous variables"
+
+dataset1 %>%
+  select(qol, years_working, phys_activity) %>%
+  pivot_longer(everything()) %>%
+  ggplot(aes(value)) +
+  geom_histogram(bins = 25, fill = "#2C7FB8", colour = "white") +
+  facet_wrap(~ name, scales = "free") +
+  labs(x = NULL, y = "Count")
+```
+
+QOL is roughly symmetric and bell-shaped. Years working is flat (uniform), as designed. Physical activity is bell-shaped with small spikes at 0 and 10, where values were kept within the 0-10 range.
+
+### Box plots
+
+```{r}
+#| label: fig-box-d1
+#| fig-cap: "Dataset 1: continuous variables by obesity status"
+
+dataset1 %>%
+  pivot_longer(c(qol, years_working, phys_activity)) %>%
+  ggplot(aes(obesity, value, fill = obesity)) +
+  geom_boxplot(alpha = 0.7, show.legend = FALSE) +
+  scale_fill_manual(values = obesity_colours) +
+  facet_wrap(~ name, scales = "free_y") +
+  labs(x = NULL, y = NULL)
+```
+
+Obese workers have lower QOL and lower activity scores. Years working is similar between groups.
+
+### Scatter plots
+
+```{r}
+#| label: fig-scatter-d1
+#| fig-cap: "Dataset 1: QOL against years working and physical activity, coloured by obesity, with linear fits"
+#| fig-height: 4.5
+
+s1 <- ggplot(dataset1, aes(years_working, qol, colour = obesity)) +
+  geom_point(alpha = 0.5) +
+  geom_smooth(method = "lm", se = FALSE) +
+  scale_colour_manual(values = obesity_colours) +
+  labs(x = "Years working", y = "QOL")
+
+s2 <- ggplot(dataset1, aes(phys_activity, qol, colour = obesity)) +
+  geom_point(alpha = 0.5) +
+  geom_smooth(method = "lm", se = FALSE) +
+  scale_colour_manual(values = obesity_colours) +
+  labs(x = "Physical activity", y = "QOL")
+
+s1 + s2 + plot_layout(guides = "collect")
+```
+
+```{r}
+#| label: fig-scatter-covariates
+#| fig-cap: "Dataset 1: years working against physical activity (checks the covariates are unrelated)"
+#| fig-height: 4
+
+ggplot(dataset1, aes(years_working, phys_activity)) +
+  geom_point(alpha = 0.4) +
+  geom_smooth(method = "lm", se = FALSE, colour = "black") +
+  labs(x = "Years working", y = "Physical activity")
+```
+
+QOL rises clearly with physical activity and falls slightly with years working. The activity line is **steeper for obese workers**, an early visual hint of the interaction. Years working and activity are unrelated.
+
+### Bar plot
+
+```{r}
+#| label: fig-bar-d1
+#| fig-cap: "Dataset 1: number of workers by obesity status"
+#| fig-height: 3.5
+
+ggplot(dataset1, aes(obesity, fill = obesity)) +
+  geom_bar(show.legend = FALSE) +
+  geom_text(stat = "count", aes(label = after_stat(count)), vjust = -0.3) +
+  scale_fill_manual(values = obesity_colours) +
+  labs(x = NULL, y = "Count")
+```
+
+About one-third of workers are obese.
+
+### Correlation matrix
+
+```{r}
+#| label: fig-corr-d1
+#| fig-cap: "Dataset 1: Pearson correlation matrix of continuous variables"
+#| fig-height: 4
+
+cor1 <- cor(dataset1 %>% select(qol, years_working, phys_activity))
+corrplot(cor1, method = "number", type = "upper", tl.col = "black")
+```
+
+QOL correlates strongly with physical activity (r = `r round(cor1["qol", "phys_activity"], 2)`) and weakly and negatively with years working (r = `r round(cor1["qol", "years_working"], 2)`). The two covariates are nearly uncorrelated (r = `r round(cor1["years_working", "phys_activity"], 2)`), so there is no collinearity concern.

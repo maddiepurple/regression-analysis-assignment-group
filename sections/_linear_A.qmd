@@ -1,0 +1,55 @@
+Dataset 1 was simulated in R with the generative AI tool **Claude (Anthropic)**, which drafted the code. The group then reviewed, ran and checked it. The full script is `R/linear/01_generate_data.R` and the reasoning is documented in `docs/data_generation_dataset1.md`. A fixed seed (`set.seed(2024)`) makes the data reproducible.
+
+```{r}
+#| label: generate-data
+#| code-summary: "Run the data generation script"
+
+source(here("R", "linear", "01_generate_data.R"), echo = FALSE)
+```
+
+```{r}
+#| label: tbl-covariate-recipe
+#| tbl-cap: "How the Dataset 1 covariates were simulated"
+
+tribble(
+  ~Variable, ~Simulation, ~Justification,
+  "years_working", "Uniform(0, 40), 1 decimal place", "Workers spread evenly across a 40-year career",
+  "phys_activity", "Normal(mean 5, SD 2), kept within 0-10", "Most people are moderately active; few are at the extremes",
+  "obesity", "Bernoulli, P(obese) = logistic(-0.85 - 0.35 x (activity - 5))", "About 30% obese; less active people are more often obese (realistic, mild correlation)"
+) %>%
+  kable()
+```
+
+```{r}
+#| label: tbl-true-parameters
+#| tbl-cap: "True parameters used to generate QOL in Dataset 1"
+
+tibble(
+  Term = c("Intercept", "years_working", "phys_activity", "obese",
+           "phys_activity x obese", "Residual SD"),
+  `True beta` = c(55, -0.25, 3, -10, 1.5, 8)
+) %>%
+  kable()
+```
+
+The designed **story**: each extra year of work slightly lowers QOL, and physical activity raises it. Obese workers start with a lower QOL, but the QOL gain per activity point is **larger** for them (positive interaction). QOL is kept within 0-100.
+
+```{r}
+#| label: load-data
+#| code-summary: "Read Dataset 1"
+
+dataset1 <- read_csv(here("data", "dataset1_linear.csv"), show_col_types = FALSE) %>%
+  mutate(obesity = factor(obesity, levels = c("not obese", "obese")))
+```
+
+```{r}
+#| label: tbl-data-structure
+#| tbl-cap: "Variables in Dataset 1 (linear regression): type and number of observations"
+
+tibble(Variable = names(dataset1),
+       Type = map_chr(dataset1, ~ class(.x)[1]),
+       n = nrow(dataset1)) %>%
+  kable()
+```
+
+Dataset 1 has `r nrow(dataset1)` observations and no missing values. `r round(mean(dataset1$obesity == "obese") * 100, 1)`% are obese and QOL ranges from `r min(dataset1$qol)` to `r max(dataset1$qol)`.

@@ -1,0 +1,254 @@
+### Logistic Regression Assumptions {#sec-assumptions}
+
+These checks were run (`R/logistic/04_assumptions.R`) before the models were interpreted.
+
+#### Outcome 1: knowledge
+
+::: {#stbl-assumptions}
+
+```{r}
+#| label: assumptions-table
+assumption_tbl |> gt::gt()
+```
+
+Assumption-checking summary for the main multiple logistic model
+
+:::
+
+```{r}
+#| label: fig-linearity
+#| fig-cap: "Linearity in the logit: empirical log-odds in eight equal-size bins (points), a linear fit (dashed) and a natural cubic spline with 95% CI (line and band)"
+#| fig-width: 11
+fig_linearity
+```
+
+::: {#stbl-vif}
+
+```{r}
+#| label: vif-table
+dplyr::full_join(
+  vif_main_tbl |> dplyr::rename(`VIF (main model)` = vif),
+  vif_collinear_tbl |> dplyr::select(term, `GVIF (with service and education)` = GVIF,
+                                     `GVIF^(1/(2*Df))`),
+  by = "term"
+) |> gt::gt() |> gt::fmt_number(-term, decimals = 2) |> gt::sub_missing(missing_text = "\u2014")
+```
+
+Variance inflation factors: main model and a model that also includes years of service and education
+
+:::
+
+**Interpretation.**
+
+1. **Binary outcome.** Satisfied: knowledge takes only the values 0 (`r n_poor`) and 1 (`r n_good`).
+2. **Linearity in the logit.** For age, a natural spline with 3 df did not improve on the linear term in the multiple model (LRT `r pfmt(lrt_age_ns$"Pr(>Chi)"[2])`), and the Box-Tidwell term $x \log x$ was not significant (`r pfmt(bt_age$p.value)`) [@boxtidwell1962]. Years of service gave the same result (LRT `r pfmt(lrt_ys_ns$"Pr(>Chi)"[2])`; Box-Tidwell `r pfmt(bt_ys$p.value)`). The binned log-odds lie close to the straight line (@fig-linearity). Age was therefore kept linear. Absence of evidence is not proof of linearity, and with `r n_all` respondents these tests have limited power.
+3. **Independence.** The data come from a cross-sectional survey with one record per respondent (`r dplyr::n_distinct(dat$id)` unique IDs), so there are no repeated or matched measures. Staff from the same ward or facility may resemble each other, but the dataset has no facility identifier, so clustering cannot be modelled. If cluster IDs were available, a mixed-effects logistic model or GEE would be appropriate.
+4. **Multicollinearity.** The largest VIF in the main model is `r sprintf("%.2f", max(vif_main))` (@stbl-vif), so collinearity does not inflate its standard errors. Adding years of service and education raised the VIF for age to `r sprintf("%.1f", vif_collinear_tbl$GVIF[vif_collinear_tbl$term == "age"])` and for years of service to `r sprintf("%.1f", vif_collinear_tbl$GVIF[vif_collinear_tbl$term == "years_service"])`. That inflates standard errors, widens confidence intervals and makes individual coefficients unstable, which is why the main model leaves those variables out. Generalised VIFs are reported for multi-df factors [@fox1992].
+5. **Sample size.** There are `r n_poor` poor-knowledge events for `r n_params_main` parameters, or `r sprintf("%.1f", epv_main)` events per variable. This is below the traditional guideline of 10 [@peduzzi1996], though above the range in which simulation studies find serious bias [@vittinghoff2007]. Some overfitting is therefore expected, and it is quantified by bootstrap validation (@sec-comparison).
+6. **Sparse cells and separation.** The smallest outcome-by-category cell is OKU course × poor knowledge (n = `r min(sparse_cells$min_cell)`). The linear-programming check [@albert1984] found no separation in the main model or interaction model 1, but did find quasi-complete separation for an OKU course × treated OKU interaction, which was therefore not fitted. If separation had affected the main model, Firth's penalised likelihood would have been the remedy [@firth1993].
+7. **Convergence and fitted probabilities.** The main model converged in `r m_main$iter` iterations. Fitted probabilities range from `r sprintf("%.3f", fitted_range[1])` to `r sprintf("%.3f", fitted_range[2])`, and none is below 0.01 or above 0.99.
+
+#### Outcome 2: attitude
+
+::: {#stbl-assumptions-att}
+
+```{r}
+#| label: assumptions-att-table
+assumption_tbl_att |> gt::gt()
+```
+
+Assumption-checking summary for the attitude model
+
+:::
+
+**Interpretation.** The outcome is binary. Age showed no evidence of non-linearity (spline LRT `r pfmt(lrt_att_age_ns$"Pr(>Chi)"[2])`; Box-Tidwell `r pfmt(bt_att_age$p.value)`), and the largest VIF was `r sprintf("%.2f", max(vif_att))`. Independence rests on the same design argument as for knowledge. The main limitation is sample size: `r n_att_poor` events for `r n_att_params` parameters (EPV `r sprintf("%.1f", epv_att)`), with very sparse cells for the OKU family member (n = `r min(sparse_cells_att$min_cell)` poor-attitude respondent). No separation was detected in the main or interaction model, and the model converged. Because good attitude is common (`r pct(mean(dat$attitude_bin))`), `r n_extreme_att` respondents had predicted probabilities above 0.99. All of them were doctors with good knowledge and an OKU family member, a group with no poor-attitude respondents. This reflects the sparse poor-attitude groups rather than separation. These issues are why the attitude model was kept small and checked with Firth regression (@stbl-firth).
+
+### Cook's Distance
+
+#### Outcome 1: knowledge
+
+Cook's distance measures how much all fitted values change when one observation is removed [@cook1977; @pregibon1981]. Observations above 4/n = `r sprintf("%.4f", cut_cook)` were flagged for inspection.
+
+```{r}
+#| label: fig-cooks
+#| fig-cap: "Cook's distance for each respondent in the multiple logistic model"
+fig_cook
+```
+
+::: {#stbl-influential}
+
+```{r}
+#| label: influential-table
+flagged |>
+  dplyr::select(id, knowledge_f, fitted, leverage, std_pearson, cooks_d, max_abs_dfb,
+                gender, marital_gp, prof_gp, dept_group, oku_course, adolescence_course) |>
+  gt::gt() |>
+  gt::fmt_number(c(fitted, leverage, std_pearson, cooks_d, max_abs_dfb), decimals = 3) |>
+  gt::cols_label(id = "ID", knowledge_f = "Observed", fitted = "Fitted P(good)",
+                 leverage = "Leverage", std_pearson = "Std. Pearson residual",
+                 cooks_d = "Cook's D", max_abs_dfb = "Max |DFBETAS|")
+```
+
+Observations with Cook's distance above 4/n
+
+:::
+
+**Interpretation.** `r sum(diag_df$flag_cook)` respondents exceeded 4/n (@fig-cooks). The largest value was `r sprintf("%.3f", max(diag_df$cooks_d))` (ID `r flagged$id[1]`), far below the value of 1 often used to mark serious influence. Almost all flagged respondents had *poor* knowledge despite a high predicted probability of good knowledge, for example married female doctors or course attendees (@stbl-influential). They are influential because the model expected them to have good knowledge, and they are among the few poor-knowledge respondents in small groups such as OKU course attendees. Their data values are all valid (@stbl-cleaning).
+
+#### Outcome 2: attitude
+
+```{r}
+#| label: fig-infl-att
+#| fig-cap: "Attitude model: Cook's distance (left) and leverage against standardised Pearson residual (right)"
+#| fig-width: 12
+#| fig-height: 5.5
+fig_infl_att
+```
+
+::: {#stbl-influential-att}
+
+```{r}
+#| label: influential-att-table
+flagged_att |>
+  dplyr::select(id, attitude, fitted, leverage, std_pearson, cooks_d, max_abs_dfb,
+                knowledge_f, prof_gp, treat_oku, family_oku) |>
+  gt::gt() |>
+  gt::fmt_number(c(fitted, leverage, std_pearson, cooks_d, max_abs_dfb), decimals = 3) |>
+  gt::cols_label(id = "ID", attitude = "Observed", fitted = "Fitted P(good)",
+                 leverage = "Leverage", std_pearson = "Std. Pearson residual",
+                 cooks_d = "Cook's D", max_abs_dfb = "Max |DFBETAS|",
+                 knowledge_f = "Knowledge", prof_gp = "Profession",
+                 treat_oku = "Treated OKU", family_oku = "OKU family")
+```
+
+Attitude model: observations with Cook's distance above 4/n
+
+:::
+
+**Interpretation.** `r nrow(flagged_att)` respondents exceeded 4/n, and every one had a *poor* attitude (@stbl-influential-att). The most influential was ID `r flagged_att$id[1]` (Cook's D = `r sprintf("%.3f", flagged_att$cooks_d[1])`), the only respondent with an OKU family member who had a poor attitude. Next came two male doctors with poor attitude (IDs `r flagged_att$id[2]` and `r flagged_att$id[3]`). All are valid observations whose outcomes ran against the model's prediction.
+
+### DFBETAS
+
+#### Outcome 1: knowledge
+
+DFBETAS measures the change in each coefficient, in standard-error units, when one observation is removed [@belsley1980]. Values beyond ±2/√n = ±`r sprintf("%.3f", cut_dfb)` were flagged.
+
+```{r}
+#| label: fig-dfbetas
+#| fig-cap: "DFBETAS for each coefficient of the multiple model"
+#| fig-height: 8
+#| fig-width: 10
+fig_dfb
+```
+
+::: {#stbl-dfbetas}
+
+```{r}
+#| label: dfbetas-table
+dfb_summary |>
+  dplyr::mutate(id_max = dat$id[obs_max]) |>
+  dplyr::select(-obs_max) |>
+  gt::gt() |>
+  gt::fmt_number(max_abs, decimals = 3) |>
+  gt::cols_label(coefficient = "Coefficient", n_exceed = "n beyond 2/\u221an",
+                 max_abs = "Max |DFBETAS|", id_max = "ID with max")
+```
+
+Number of observations exceeding the DFBETAS cut-off and the largest absolute DFBETAS, by coefficient
+
+:::
+
+**Interpretation.** The 2/√n cut-off is strict in a sample of this size, and `r sum(diag_df$n_dfb_flag > 0)` respondents exceed it for at least one coefficient. More informative is the size of the largest values: the **OKU course coefficient** is the most sensitive (max |DFBETAS| = `r sprintf("%.2f", dfb_summary$max_abs[dfb_summary$coefficient == "oku_courseYes"])`, ID `r dat$id[dfb_summary$obs_max[dfb_summary$coefficient == "oku_courseYes"]]`), because only `r sum(dat$oku_course == "Yes" & dat$knowledge == 0)` course attendees had poor knowledge and each one shifts the estimate. No single respondent moves any coefficient by more than about `r sprintf("%.1f", max(dfb_summary$max_abs))` standard errors (@stbl-dfbetas).
+
+#### Outcome 2: attitude
+
+```{r}
+#| label: fig-dfbetas-att
+#| fig-cap: "DFBETAS for each coefficient of the attitude model"
+#| fig-width: 10
+#| fig-height: 6
+fig_dfb_att
+```
+
+**Interpretation.** The largest DFBETAS was for the OKU family member coefficient (`r sprintf("%.2f", dfb_summary_att$max_abs[1])`, ID `r dat$id[dfb_summary_att$obs_max[1]]`), followed by age and profession. The knowledge coefficient was the most stable: its largest DFBETAS was `r sprintf("%.2f", dfb_summary_att$max_abs[dfb_summary_att$coefficient == "knowledge_fGood"])` (@fig-dfbetas-att).
+
+### Leverage Diagnostics
+
+#### Outcome 1: knowledge
+
+Leverage (the hat value) measures how unusual a respondent's *combination of predictors* is. High leverage on its own does not make a point influential: influence needs both high leverage and a large residual.
+
+```{r}
+#| label: fig-leverage
+#| fig-cap: "Leverage against standardised Pearson residual; point size is proportional to Cook's distance"
+#| fig-height: 6
+fig_lev
+```
+
+::: {#stbl-infl-counts}
+
+```{r}
+#| label: infl-counts-table
+infl_counts |> gt::gt() |> gt::fmt_number(cutoff, decimals = 4) |> gt::sub_missing(missing_text = "\u2014")
+```
+
+Summary of influence diagnostics
+
+:::
+
+**Interpretation.** `r sum(diag_df$flag_lev)` respondents have leverage above 2p/n = `r sprintf("%.3f", cut_lev)` (maximum `r sprintf("%.3f", max(diag_df$leverage))`). These are people with rare profiles, such as OKU course attendees. `r sum(diag_df$flag_resid)` have large residuals (|standardised Pearson residual| > 2), and they are mostly poor-knowledge respondents with high predicted probabilities. Only `r sum(diag_df$flag_lev & diag_df$flag_resid)` respondents have both (@stbl-infl-counts, @fig-leverage). The three properties are distinct: high leverage means an unusual X-profile, a large residual means a poorly predicted outcome, and high influence (Cook's D) needs some of both.
+
+##### Sensitivity analysis
+
+No flagged observation was a data error, so none was removed from the main analysis. Three refits measured their impact:
+
+- **S1: all `r nrow(flagged)` Cook's-flagged respondents removed.** This removed every poor-knowledge respondent who had attended either course, which produced quasi-complete separation (separation detected: `r s1_separation$outcome`), so the model cannot be estimated sensibly. That alone shows why valid observations should not be deleted automatically.
+- **S2: only the `r length(ids_s2)` respondents with Cook's D > 8/n removed** (IDs `r paste(ids_s2, collapse = ", ")`). The OKU course coefficient again became inestimable (separation), because these respondents include all `r sum(dat$oku_course == "Yes" & dat$knowledge == 0)` poor-knowledge course attendees.
+- **S3: leave-one-out**, removing each flagged respondent in turn.
+
+::: {#stbl-sensitivity}
+
+```{r}
+#| label: sensitivity-table
+sens_gt |> gt::rm_header()
+```
+
+Adjusted odds ratios with all data, without the most influential respondents (S2), and the leave-one-out range (S3)
+
+:::
+
+```{r}
+#| label: loo-sig
+#| include: false
+loo_sig <- loo |>
+  dplyr::filter(term %in% c("genderMale", "marital_gpMarried", "prof_gpDoctor", "dept_groupNon-surgical")) |>
+  dplyr::group_by(term) |>
+  dplyr::summarise(n_sig = sum(p < alpha), n = dplyr::n(), p_max = max(p),
+                   id_pmax = id[which.max(p)], .groups = "drop")
+dept_loo <- loo_sig[loo_sig$term == "dept_groupNon-surgical", ]
+```
+
+**Interpretation.** The four main associations (gender, marital status, profession and department) kept the same direction in S2 and in every leave-one-out refit (@stbl-sensitivity). Gender, marital status and profession stayed significant in all `r nrow(flagged)` leave-one-out refits. Department stayed significant in `r dept_loo$n_sig` of `r dept_loo$n` refits; removing ID `r dept_loo$id_pmax` raised its p-value to `r sprintf("%.3f", dept_loo$p_max)`, so the department association is the most fragile of the four. Their size grew when the influential poor-knowledge respondents were removed, as expected, since those respondents ran against the model's predictions. So the qualitative conclusions are robust, while the exact size of each odds ratio is uncertain. The OKU course estimate rests on only `r sum(dat$oku_course == "Yes" & dat$knowledge == 0)` poor-knowledge attendees and should not be interpreted.
+
+#### Outcome 2: attitude
+
+::: {#stbl-sens-att}
+
+```{r}
+#| label: sens-att-table
+sens_att |>
+  dplyr::filter(term != "(Intercept)") |>
+  dplyr::transmute(Term = term_label_generic(term, dat, att_predictors),
+                   `OR (95% Wald CI), all data` = sprintf("%.2f (%.2f to %.2f)", or_full, lo_full, hi_full),
+                   `Leave-one-out OR range` = ifelse(loo_max > 1000, sprintf("%.2f to not estimable", loo_min),
+                                                     sprintf("%.2f to %.2f", loo_min, loo_max)),
+                   `Refits with p < 0.05` = sprintf("%d of %d", n_sig, n_refit)) |>
+  gt::gt()
+```
+
+Attitude model: influence summary by leave-one-out refits over the Cook's-flagged respondents
+
+:::
+
+**Interpretation.** `r infl_counts_att$n_flagged[2]` respondents had high leverage (2p/n = `r sprintf("%.3f", cut_lev_att)`) and `r infl_counts_att$n_flagged[3]` had large residuals, with `r infl_counts_att$n_flagged[5]` having both (@fig-infl-att). In leave-one-out refits (@stbl-sens-att), knowledge stayed significant in `r sens_att$n_sig[sens_att$term == "knowledge_fGood"]` of `r sens_att$n_refit[1]` refits (OR `r sprintf("%.2f to %.2f", sens_att$loo_min[sens_att$term == "knowledge_fGood"], sens_att$loo_max[sens_att$term == "knowledge_fGood"])`), and profession in `r sens_att$n_sig[sens_att$term == "prof_gpDoctor"]` of `r sens_att$n_refit[1]`. Removing ID `r flagged_att$id[1]` left no poor-attitude respondent with an OKU family member, so that coefficient could no longer be estimated. The two main attitude findings are robust; the OKU family member result is not.
+

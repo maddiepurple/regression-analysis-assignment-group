@@ -1,0 +1,107 @@
+### Appendix
+
+#### A. Reproducibility
+
+Run `run_all.R` from the project root, or render this document, which runs the same scripts. The R session used to produce this report:
+
+```{r}
+#| label: session-info
+#| echo: false
+sessionInfo()
+```
+
+#### B. Analysis scripts
+
+The full code of each script is shown below and is also in the `R/logistic/` folder of the repository.
+
+```{r}
+#| label: code-00
+#| eval: false
+#| code-fold: true
+#| code-summary: "R/logistic/00_setup.R"
+#| file: R/logistic/00_setup.R
+```
+
+```{r}
+#| label: code-01
+#| eval: false
+#| code-fold: true
+#| code-summary: "R/logistic/01_generate_data.R"
+#| file: R/logistic/01_generate_data.R
+```
+
+```{r}
+#| label: code-02
+#| eval: false
+#| code-fold: true
+#| code-summary: "R/logistic/02_import_clean.R"
+#| file: R/logistic/02_import_clean.R
+```
+
+```{r}
+#| label: code-03
+#| eval: false
+#| code-fold: true
+#| code-summary: "R/logistic/03_eda.R"
+#| file: R/logistic/03_eda.R
+```
+
+```{r}
+#| label: code-04
+#| eval: false
+#| code-fold: true
+#| code-summary: "R/logistic/04_assumptions.R"
+#| file: R/logistic/04_assumptions.R
+```
+
+```{r}
+#| label: code-05
+#| eval: false
+#| code-fold: true
+#| code-summary: "R/logistic/05_univariable_logistic.R"
+#| file: R/logistic/05_univariable_logistic.R
+```
+
+```{r}
+#| label: code-06
+#| eval: false
+#| code-fold: true
+#| code-summary: "R/logistic/06_multiple_logistic.R"
+#| file: R/logistic/06_multiple_logistic.R
+```
+
+```{r}
+#| label: code-07
+#| eval: false
+#| code-fold: true
+#| code-summary: "R/logistic/07_interactions.R"
+#| file: R/logistic/07_interactions.R
+```
+
+```{r}
+#| label: code-08
+#| eval: false
+#| code-fold: true
+#| code-summary: "R/logistic/08_diagnostics.R"
+#| file: R/logistic/08_diagnostics.R
+```
+
+```{r}
+#| label: code-09
+#| eval: false
+#| code-fold: true
+#| code-summary: "R/logistic/09_tables_figures.R"
+#| file: R/logistic/09_tables_figures.R
+```
+
+#### C. Full model summaries
+
+```{r}
+#| label: model-summaries
+summary(m_main)
+summary(m_int1)
+summary(m_int2)
+summary(m_att)
+summary(m_att_int)
+summary(m_att_firth)
+```

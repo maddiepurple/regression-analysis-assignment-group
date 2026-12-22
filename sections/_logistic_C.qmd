@@ -1,0 +1,398 @@
+### Univariable Logistic Regression
+
+#### Outcome 1: knowledge
+
+Each predictor was entered alone in `glm(knowledge ~ predictor, family = binomial(link = "logit"))`. The coefficient is the change in log-odds of good knowledge, and its exponent is the crude odds ratio. Confidence intervals are profile-likelihood intervals.
+
+```{r}
+#| label: tbl-table3
+#| tbl-cap: "Table 3. Univariable logistic regression results"
+table3 |> gt::rm_header()
+```
+
+```{r}
+#| label: fig-forest-univ
+#| fig-cap: "Crude odds ratios (95% profile-likelihood CI) for good knowledge"
+fig_univ_forest
+```
+
+**Interpretation.** In unadjusted analyses (@tbl-table3, @fig-forest-univ):
+
+- **Gender:** men had lower odds of good knowledge than women (`r or_txt(tidy_univ, "genderMale")`), about `r round(100 * (1 - tidy_univ$or[tidy_univ$term == "genderMale"]))`% lower odds.
+- **Marital status:** married respondents had higher odds than single/other respondents (`r or_txt(tidy_univ, "marital_gpMarried")`).
+- **Department:** non-surgical staff had about twice the odds of surgical staff (`r or_txt(tidy_univ, "dept_groupNon-surgical")`).
+- **Adolescence course:** attendees had higher odds (`r or_txt(tidy_univ, "adolescence_courseYes")`); the lower CI limit is close to 1.
+- **Education:** diploma (`r or_txt(tidy_univ, "edu_gpDiploma")`) and degree (`r or_txt(tidy_univ, "edu_gpDegree and above")`) holders had higher odds than certificate holders, although the overall 2-df likelihood-ratio test was `r pfmt(tidy_univ$lrt_p[tidy_univ$term == "edu_gpDiploma"])`.
+- **Not clearly associated:** profession (`r or_txt(tidy_univ, "prof_gpDoctor")`), OKU course (`r or_txt(tidy_univ, "oku_courseYes")`, a very wide interval because only `r sum(dat$oku_course == "Yes")` people attended), treating OKU patients (`r or_txt(tidy_univ, "treat_okuYes")`), an OKU family member (`r or_txt(tidy_univ, "family_okuYes")`), age (`r or_txt(tidy_univ, "age")` per year) and years of service (`r or_txt(tidy_univ, "years_service")` per year).
+
+For each categorical predictor the reference is the first category listed in @stbl-dictionary. These odds ratios are crude: they ignore the other variables and may be confounded.
+
+#### Outcome 2: attitude
+
+Each predictor, now including knowledge, was entered alone in `glm(attitude_bin ~ predictor, family = binomial)`.
+
+::: {#atbl-table3-att}
+
+```{r}
+#| label: table3-att
+table3_att |> gt::rm_header()
+```
+
+Univariable logistic regression of good attitude (attitude counterpart of Table 3)
+
+:::
+
+```{r}
+#| label: fig-forest-univ-att
+#| fig-cap: "Crude odds ratios (95% profile-likelihood CI) for good attitude"
+fig_univ_forest_att
+```
+
+**Interpretation.** In unadjusted analyses (@atbl-table3-att, @fig-forest-univ-att):
+
+- **Knowledge:** respondents with good knowledge had higher odds of a good attitude than those with poor knowledge (`r or_txt(tidy_univ_att, "knowledge_fGood")`).
+- **Profession:** doctors had higher odds than non-doctors (`r or_txt(tidy_univ_att, "prof_gpDoctor")`).
+- **Education:** degree holders had much higher odds than certificate holders (`r or_txt(tidy_univ_att, "edu_gpDegree and above")`; overall test `r pfmt(tidy_univ_att$lrt_p[tidy_univ_att$term == "edu_gpDiploma"])`).
+- **Contact with OKU:** having treated OKU patients (`r or_txt(tidy_univ_att, "treat_okuYes")`) and having an OKU family member (`r or_txt(tidy_univ_att, "family_okuYes")`) were both associated with higher odds. The family-member interval is extremely wide because only `r sum(dat$family_oku == "Yes" & dat$attitude == "Poor")` such respondent had a poor attitude.
+- **Marital status:** married respondents had lower odds (`r or_txt(tidy_univ_att, "marital_gpMarried")`). Here the Wald p-value disagrees with the likelihood-ratio test (`r pfmt(tidy_univ_att$lrt_p[tidy_univ_att$term == "marital_gpMarried"])`). That happens when a cell is nearly empty (only `r sum(dat$marital_gp == "Single/others" & dat$attitude == "Poor")` single/other respondent had a poor attitude), and in that situation the likelihood-ratio test is the more trustworthy of the two.
+- **Not associated:** age, years of service, gender, department and both courses (all p > 0.1).
+
+### Multiple Logistic Regression
+
+#### Outcome 1: knowledge
+
+The multiple model includes age, gender, marital status, profession, department, both courses, treating OKU patients and having an OKU family member. These predictors were chosen *a priori*, as plausible determinants or confounders of knowledge, and not because of their univariable p-values. Years of service and education were left out to avoid the collinearity described above.
+
+```{r}
+#| label: tbl-table4
+#| tbl-cap: "Table 4. Multiple logistic regression results (n = 258)"
+table4 |> gt::rm_header()
+```
+
+::: {#stbl-lrt-main}
+
+```{r}
+#| label: lrt-main-table
+lrt_main |>
+  gt::gt() |>
+  gt::fmt_number(`LR Chisq`, decimals = 2) |>
+  gt::fmt(`Pr(>Chisq)`, fns = fmt_p) |>
+  gt::cols_label(variable = "Predictor", `LR Chisq` = "LR chi-squared", `Pr(>Chisq)` = "p-value")
+```
+
+Likelihood-ratio (type II) test for each predictor in the multiple model
+
+:::
+
+```{r}
+#| label: fig-forest-adj
+#| fig-cap: "Crude and adjusted odds ratios (95% profile-likelihood CI)"
+#| fig-width: 9
+fig_crude_adj
+```
+
+::: {#stbl-crude-adj}
+
+```{r}
+#| label: crude-adj-table
+crude_adj |>
+  dplyr::select(Predictor, crude_or, adj_or, pct_change_or) |>
+  gt::gt() |>
+  gt::fmt_number(c(crude_or, adj_or), decimals = 2) |>
+  gt::fmt_number(pct_change_or, decimals = 1) |>
+  gt::cols_label(crude_or = "Crude OR", adj_or = "Adjusted OR", pct_change_or = "Change (%)")
+```
+
+Change from crude to adjusted odds ratios
+
+:::
+
+**Interpretation.** Each adjusted odds ratio compares two groups that are alike on all the other variables in the model (@tbl-table4):
+
+- **Profession:** doctors had higher odds of good knowledge than non-doctors (`r or_txt(tidy_main, "prof_gpDoctor")`).
+- **Marital status:** married respondents had higher odds (`r or_txt(tidy_main, "marital_gpMarried")`).
+- **Gender:** men had lower odds than women (`r or_txt(tidy_main, "genderMale")`).
+- **Department:** non-surgical staff had higher odds (`r or_txt(tidy_main, "dept_groupNon-surgical")`).
+- **Not statistically significant after adjustment:** adolescence course (`r or_txt(tidy_main, "adolescence_courseYes")`), treating OKU patients (`r or_txt(tidy_main, "treat_okuYes")`), OKU course (`r or_txt(tidy_main, "oku_courseYes")`), an OKU family member (`r or_txt(tidy_main, "family_okuYes")`) and age (`r or_txt(tidy_main, "age")` per year).
+
+**Confounding.** The largest change from crude to adjusted is for profession: the odds ratio rose from `r sprintf("%.2f", crude_adj$crude_or[crude_adj$term == "prof_gpDoctor"])` to `r sprintf("%.2f", crude_adj$adj_or[crude_adj$term == "prof_gpDoctor"])` (@stbl-crude-adj, @fig-forest-adj). This is *negative confounding*: compared with non-doctors, doctors were more often single (`r pct(mean(dat$marital_gp[dat$prof_gp == "Doctor"] == "Single/others"))` vs `r pct(mean(dat$marital_gp[dat$prof_gp == "Non-doctor"] == "Single/others"))`) and more often male (`r pct(mean(dat$gender[dat$prof_gp == "Doctor"] == "Male"))` vs `r pct(mean(dat$gender[dat$prof_gp == "Non-doctor"] == "Male"))`), and both characteristics are linked to poorer knowledge. Doctors were also younger. Those differences hid part of the doctors' advantage in the crude comparison. The marital-status odds ratio also rose (from `r sprintf("%.2f", crude_adj$crude_or[crude_adj$term == "marital_gpMarried"])` to `r sprintf("%.2f", crude_adj$adj_or[crude_adj$term == "marital_gpMarried"])`), largely because married respondents were more often non-doctors. The crude association of the OKU course fell by `r sprintf("%.0f", abs(crude_adj$pct_change_or[crude_adj$term == "oku_courseYes"]))`%, so part of its crude association reflected other characteristics of the people who attended. The wide intervals for marital status and profession show that these effects are estimated imprecisely.
+
+**Sensitivity specifications.** Replacing age with years of service gave a service odds ratio of `r sprintf("%.2f", exp(coef(m_sens_service)["years_service"]))` per year (`r pfmt(summary(m_sens_service)$coefficients["years_service", 4])`). Replacing profession with education gave an overall education test of `r pfmt(car::Anova(m_sens_edu, test.statistic = "LR")["edu_gp", "Pr(>Chisq)"])`. Gender, marital status and department stayed significant in that model, and treating OKU patients reached `r pfmt(car::Anova(m_sens_edu, test.statistic = "LR")["treat_oku", "Pr(>Chisq)"])`, so the treated-OKU result depends on how professional background is adjusted for.
+
+#### Outcome 2: attitude
+
+::: {#atbl-table4-att}
+
+```{r}
+#| label: table4-att
+table4_att |> gt::rm_header()
+```
+
+Multiple logistic regression of good attitude, n = 258 (attitude counterpart of Table 4)
+
+:::
+
+```{r}
+#| label: fig-forest-adj-att
+#| fig-cap: "Crude and adjusted odds ratios for good attitude (95% profile-likelihood CI)"
+#| fig-width: 9
+fig_crude_adj_att
+```
+
+::: {#stbl-firth}
+
+```{r}
+#| label: firth-table
+firth_gt |> gt::rm_header()
+```
+
+Attitude model: maximum-likelihood estimates compared with Firth penalised (bias-reduced) estimates
+
+:::
+
+**Interpretation.** After adjustment (@atbl-table4-att):
+
+- **Knowledge:** respondents with good knowledge had about `r sprintf("%.1f", tidy_att$or[tidy_att$term == "knowledge_fGood"])` times the odds of a good attitude of those with poor knowledge, holding the other factors constant (`r or_txt(tidy_att, "knowledge_fGood")`). This answers the group's question: knowledge is independently associated with attitude.
+- **Profession:** doctors had higher odds of a good attitude (`r or_txt(tidy_att, "prof_gpDoctor")`).
+- **Not statistically significant after adjustment:** having treated OKU patients (`r or_txt(tidy_att, "treat_okuYes")`), having an OKU family member (`r or_txt(tidy_att, "family_okuYes")`; likelihood-ratio `r pfmt(lrt_att$"Pr(>Chisq)"[lrt_att$variable == "family_oku"])`), gender (`r or_txt(tidy_att, "genderMale")`) and age (`r or_txt(tidy_att, "age")` per year).
+
+**Confounding.** The knowledge odds ratio fell from `r sprintf("%.2f", crude_adj_att$crude_or[crude_adj_att$term == "knowledge_fGood"])` to `r sprintf("%.2f", crude_adj_att$adj_or[crude_adj_att$term == "knowledge_fGood"])` (`r sprintf("%.0f", abs(crude_adj_att$pct_change_or[crude_adj_att$term == "knowledge_fGood"]))`% lower) after adjustment (@fig-forest-adj-att). Part of the crude association was therefore shared with the other factors. Of these, profession had the largest single effect, because doctors had both better knowledge and better attitudes. The contact variables also weakened (treated OKU by `r sprintf("%.0f", abs(crude_adj_att$pct_change_or[crude_adj_att$term == "treat_okuYes"]))`%, OKU family member by `r sprintf("%.0f", abs(crude_adj_att$pct_change_or[crude_adj_att$term == "family_okuYes"]))`%).
+
+**Firth sensitivity analysis.** With only `r sum(dat$attitude_bin == 0)` poor-attitude events, ordinary maximum likelihood can exaggerate odds ratios. Firth's penalised likelihood reduces this small-sample bias [@firth1993]. The Firth estimates (@stbl-firth) were similar for knowledge (OR `r sprintf("%.2f", firth_compare$or_firth[firth_compare$term == "knowledge_fGood"])`) and somewhat smaller for profession (OR `r sprintf("%.2f", firth_compare$or_firth[firth_compare$term == "prof_gpDoctor"])`). Both remained significant. The OKU family member estimate shrank most (from `r sprintf("%.2f", firth_compare$or_ml[firth_compare$term == "family_okuYes"])` to `r sprintf("%.2f", firth_compare$or_firth[firth_compare$term == "family_okuYes"])`), as expected for a group with a single poor-attitude respondent.
+
+### Interaction Analysis
+
+#### Outcome 1: knowledge
+
+Two interactions were specified before looking at the models:
+
+1. **Profession × department (primary).** Non-surgical departments (for example, paediatrics, psychiatry and rehabilitation) may expose all staff to disability care, so the knowledge gap between doctors and other staff may be smaller there.
+2. **Adolescence course × treated OKU patients (secondary).** Training may be more useful for staff who apply it to real patients.
+
+The more obvious *OKU course × treated OKU* interaction was not fitted. Only `r sum(dat$oku_course == "Yes" & dat$treat_oku == "No")` respondents attended the course without treating OKU patients, and all had good knowledge, so the model shows quasi-complete separation (@sec-assumptions).
+
+::: {#stbl-int-cells}
+
+```{r}
+#| label: int-cells-table
+dplyr::bind_rows(
+  cells_int1 |> dplyr::transmute(Interaction = "Profession x Department",
+                                 Cell = paste(prof_gp, "/", dept_group), Poor, Good),
+  cells_int2 |> dplyr::transmute(Interaction = "Adolescence course x Treated OKU",
+                                 Cell = paste("Course", adolescence_course, "/ Treated", treat_oku), Poor, Good)
+) |> gt::gt(groupname_col = "Interaction")
+```
+
+Cell counts for the two interactions
+
+:::
+
+::: {#stbl-int-coefs}
+
+```{r}
+#| label: int-coefs-table
+dplyr::bind_rows(
+  tidy_int1 |> dplyr::mutate(Model = "Interaction 1: Profession x Department"),
+  tidy_int2 |> dplyr::mutate(Model = "Interaction 2: Adolescence course x Treated OKU")
+) |>
+  dplyr::filter(term != "(Intercept)") |>
+  dplyr::transmute(Model, Term = term, Coefficient = estimate, SE = std.error,
+                   OR = or, `95% CI` = sprintf("%.2f to %.2f", or_low, or_high),
+                   `p-value` = fmt_p(p.value)) |>
+  gt::gt(groupname_col = "Model") |>
+  gt::fmt_number(c(Coefficient, SE, OR), decimals = 3)
+```
+
+Coefficients of the two interaction models (odds ratios with 95% profile-likelihood CI)
+
+:::
+
+::: {#stbl-int-cond}
+
+```{r}
+#| label: int-cond-table
+dplyr::bind_rows(cond_int1, cond_int2) |>
+  dplyr::transmute(Contrast = contrast, OR = or,
+                   `95% CI` = sprintf("%.2f to %.2f", or_low, or_high),
+                   `p-value` = fmt_p(p)) |>
+  gt::gt() |> gt::fmt_number(OR, decimals = 2)
+```
+
+Conditional (stratum-specific) odds ratios from the interaction models (Wald 95% CI)
+
+:::
+
+```{r}
+#| label: fig-int1
+#| fig-cap: "Average predicted probability of good knowledge by profession and department, without (left) and with (right) the interaction term"
+#| fig-width: 11
+fig_int1_main + fig_int1 + patchwork::plot_layout(guides = "collect") & ggplot2::theme(legend.position = "bottom")
+```
+
+```{r}
+#| label: fig-int2
+#| fig-cap: "Average predicted probability of good knowledge by adolescence course and experience treating OKU patients"
+#| fig-width: 7
+fig_int2
+```
+
+```{r}
+#| label: fig-int-age
+#| fig-cap: "Predicted probability of good knowledge across age, by profession and department (interaction model 1)"
+#| fig-width: 10
+fig_int_age
+```
+
+::: {#stbl-int-compare}
+
+```{r}
+#| label: int-compare-table
+int_compare |>
+  gt::gt() |>
+  gt::fmt_number(c(deviance, AIC, BIC, lrt_chisq), decimals = 2) |>
+  gt::fmt_number(mcfadden, decimals = 3) |>
+  gt::fmt(lrt_p, fns = function(x) ifelse(is.na(x), "", fmt_p(x))) |>
+  gt::sub_missing(missing_text = "") |>
+  gt::cols_label(model = "Model", df = "Parameters", deviance = "Deviance",
+                 mcfadden = "McFadden R\u00b2", lrt_chisq = "LRT chi-squared", lrt_p = "LRT p-value")
+```
+
+Comparison of models with and without interaction terms (same 258 observations)
+
+:::
+
+**Interpretation.**
+
+*Main effects in an interaction model are conditional.* In interaction model 1, the coefficient for *Doctor* is the doctor-versus-non-doctor odds ratio **in surgical departments only** (the reference department), and the coefficient for *Non-surgical* is the department effect **among non-doctors only**. Neither is an "overall" effect.
+
+- **Profession × department.** In surgical departments doctors had much higher odds of good knowledge than non-doctors (`r cond_txt(cond_int1, "Doctor vs non-doctor | Surgical")`); in non-surgical departments the difference was smaller (`r cond_txt(cond_int1, "Doctor vs non-doctor | Non-surgical")`). Seen the other way, working in a non-surgical department was associated with higher odds for non-doctors (`r cond_txt(cond_int1, "Non-surgical vs surgical | Non-doctor")`) but not for doctors (`r cond_txt(cond_int1, "Non-surgical vs surgical | Doctor")`). The interaction coefficient, a ratio of odds ratios of `r sprintf("%.2f", cond_int1$or[5])` (95% CI `r sprintf("%.2f to %.2f", cond_int1$or_low[5], cond_int1$or_high[5])`), was not statistically significant (likelihood-ratio $\chi^2$(1) = `r sprintf("%.2f", lrt_int1$Deviance[2])`, `r pfmt(lrt_int1$"Pr(>Chi)"[2])`). On the probability scale (@fig-int1), doctors' average predicted probability was high in both departments, while non-doctors' was lower in surgical departments. The pattern fits the hypothesis, but the data cannot distinguish it from chance.
+- **Adolescence course × treated OKU.** Among staff who had treated OKU patients, course attendees tended to have higher odds of good knowledge, although the interval just includes 1 (`r cond_txt(cond_int2, "Adolescence course yes vs no | Treated OKU")`). There was no such tendency among those who had not treated OKU patients (`r cond_txt(cond_int2, "Adolescence course yes vs no | Never treated OKU")`). The interaction was again not significant ($\chi^2$(1) = `r sprintf("%.2f", lrt_int2$Deviance[2])`, `r pfmt(lrt_int2$"Pr(>Chi)"[2])`), and only `r cells_int2$Poor[3] + cells_int2$Good[3]` respondents attended the course without treating OKU patients, so this estimate is very imprecise (@fig-int2).
+
+**Model comparison.** Adding either interaction changed AIC by less than 2 points (main `r sprintf("%.1f", int_compare$AIC[1])`; interaction 1 `r sprintf("%.1f", int_compare$AIC[2])`; interaction 2 `r sprintf("%.1f", int_compare$AIC[3])`) and raised McFadden's pseudo-R² only slightly (@stbl-int-compare). Because the likelihood-ratio tests are non-significant, the AIC values are no better, and the interaction models are harder to interpret, the **main-effects model is preferred**. The interactions are reported as exploratory findings.
+
+#### Outcome 2: attitude (knowledge × treated OKU)
+
+The knowledge-attitude association might differ by clinical contact. Knowledge could matter more for staff who have never treated OKU patients, because they cannot draw on direct experience.
+
+::: {#stbl-att-int}
+
+```{r}
+#| label: att-int-table
+dplyr::bind_rows(
+  tidy_att_int |> dplyr::filter(term != "(Intercept)") |>
+    dplyr::transmute(Term = term, OR = or, `95% CI` = sprintf("%.2f to %.2f", or_low, or_high),
+                     `p-value` = fmt_p(p.value), Type = "Model coefficient"),
+  cond_att_int |> dplyr::transmute(Term = contrast, OR = or,
+                                   `95% CI` = sprintf("%.2f to %.2f", or_low, or_high),
+                                   `p-value` = fmt_p(p), Type = "Conditional odds ratio (Wald CI)")
+) |> gt::gt(groupname_col = "Type") |> gt::fmt_number(OR, decimals = 2)
+```
+
+Attitude interaction model: coefficients and conditional odds ratios for knowledge by treated-OKU status
+
+:::
+
+```{r}
+#| label: fig-att-int
+#| fig-cap: "Average predicted probability of good attitude by knowledge and treated-OKU status, without (left) and with (right) the interaction"
+#| fig-width: 11
+fig_att_int
+```
+
+**Interpretation.** The smallest cell has `r min(cells_att_int$Poor)` poor-attitude respondents. Among staff who had never treated OKU patients, good knowledge was associated with higher odds of a good attitude (`r cond_txt(cond_att_int, "Good vs poor knowledge | Never treated OKU")`). Among those who had, the odds ratio was similar but less precise (`r cond_txt(cond_att_int, "Good vs poor knowledge | Treated OKU")`). The interaction was far from significant (ratio of odds ratios `r sprintf("%.2f", cond_att_int$or[3])`, likelihood-ratio $\chi^2$(1) = `r sprintf("%.2f", lrt_att_int$Deviance[2])`, `r pfmt(lrt_att_int$"Pr(>Chi)"[2])`), and AIC rose from `r sprintf("%.1f", att_int_compare$AIC[1])` to `r sprintf("%.1f", att_int_compare$AIC[2])` (@stbl-att-int, @fig-att-int). The evidence is consistent with a knowledge-attitude association that is the same regardless of clinical contact, so the main-effects attitude model is preferred.
+
+### Model Comparison {#sec-comparison}
+
+#### Outcome 1: knowledge
+
+Four aspects of performance are distinguished [@steyerberg2019]:
+
+- **Model fit:** how well the model explains the observed data (deviance, AIC, pseudo-R², Hosmer-Lemeshow).
+- **Discrimination:** whether people with good knowledge get higher predicted probabilities than those with poor knowledge (AUC).
+- **Calibration:** whether predicted probabilities match observed proportions (calibration plot, calibration slope).
+- **Predictive performance:** overall accuracy of the probabilities (Brier score) and how well performance would carry over to new data (bootstrap optimism).
+
+```{r}
+#| label: tbl-table5
+#| tbl-cap: "Table 5. Logistic regression model comparison"
+table5 |> gt::rm_header()
+```
+
+```{r}
+#| label: fig-roc
+#| fig-cap: "ROC curves for the main-effects model and interaction model 1"
+#| fig-width: 6.5
+#| fig-height: 6.5
+fig_roc
+```
+
+```{r}
+#| label: fig-calibration
+#| fig-cap: "Calibration plot for the main multiple model"
+#| fig-width: 6.5
+#| fig-height: 6.5
+fig_calib
+```
+
+::: {#stbl-validation}
+
+```{r}
+#| label: validation-table
+val_tbl |>
+  gt::gt() |>
+  gt::fmt_number(-index, decimals = 3) |>
+  gt::cols_label(index = "Index", apparent = "Apparent", optimism = "Optimism",
+                 corrected = "Optimism-corrected")
+```
+
+Bootstrap internal validation of the main model (500 resamples)
+
+:::
+
+**Interpretation.**
+
+- **Fit.** The univariable models had AIC between `r sprintf("%.1f", min(table5_df$AIC[1:11]))` and `r sprintf("%.1f", max(table5_df$AIC[1:11]))`; the main multiple model's AIC was `r sprintf("%.1f", AIC(m_main))`, a clear improvement despite its extra parameters. McFadden's pseudo-R² is `r sprintf("%.3f", r2_main$mcfadden)` [@mcfadden1974] (Nagelkerke `r sprintf("%.3f", r2_main$nagelkerke)`, Tjur `r sprintf("%.3f", r2_main$tjur)`). McFadden values of 0.2 to 0.4 are usually taken to show a very good fit, so this is a modest fit. The Hosmer-Lemeshow test showed no evidence of lack of fit ($\chi^2$(`r hl_main$df`) = `r sprintf("%.2f", hl_main$chisq)`, `r pfmt(hl_main$p.value)`).
+- **Discrimination.** The apparent AUC is `r sprintf("%.3f", pROC::auc(roc_main))` (95% CI `r sprintf("%.3f to %.3f", roc_main$ci[1], roc_main$ci[3])`), which is acceptable. Adding the profession × department interaction did not improve it (DeLong test `r pfmt(roc_test_int1$p.value)`) [@delong1988].
+- **Calibration.** Observed proportions follow the diagonal reasonably well across deciles of predicted risk (@fig-calibration). The Brier score is `r sprintf("%.3f", brier(m_main))`, compared with `r sprintf("%.3f", brier_null)` for a model that predicts the overall prevalence for everyone [@brier1950].
+- **Internal validation.** After bootstrap optimism correction the AUC falls to `r sprintf("%.3f", val_tbl$corrected[val_tbl$index == "AUC (from Dxy)"])`, and the calibration slope is `r sprintf("%.2f", val_tbl$corrected[val_tbl$index == "Slope"])` (@stbl-validation). A slope below 1 means the model is somewhat overfitted, so its odds ratios are probably too extreme for new data. This is consistent with the low events-per-variable ratio.
+
+**Preferred model.** The main-effects multiple model is preferred. It fits much better than any univariable model (every univariable AUC is at most `r sprintf("%.2f", max(table5_df$AUC[1:11]))`). Neither interaction improved fit (likelihood-ratio p > 0.05; AIC difference < 2). It is also the simplest model that answers the research question. The choice was based on fit, parsimony and interpretability, not on the smallest p-value.
+
+#### Outcome 2: attitude
+
+::: {#atbl-table5-att}
+
+```{r}
+#| label: table5-att
+table5_att |> gt::rm_header()
+```
+
+Model comparison for the attitude outcome (attitude counterpart of Table 5)
+
+:::
+
+```{r}
+#| label: fig-perf-att
+#| fig-cap: "Attitude model: ROC curve (left) and calibration by quintile of predicted probability (right)"
+#| fig-width: 11
+#| fig-height: 5.5
+fig_perf_att
+```
+
+::: {#stbl-validation-att}
+
+```{r}
+#| label: validation-att-table
+val_tbl_att |>
+  gt::gt() |>
+  gt::fmt_number(-index, decimals = 3) |>
+  gt::cols_label(index = "Index", apparent = "Apparent", optimism = "Optimism",
+                 corrected = "Optimism-corrected")
+```
+
+Bootstrap internal validation of the attitude model (500 resamples)
+
+:::
+
+**Interpretation.** The attitude model had a lower AIC (`r sprintf("%.1f", AIC(m_att))`) than every univariable model (best: `r sprintf("%.1f", min(table5_att_df$AIC[seq_along(univ_att_models)]))`, education) and a McFadden pseudo-R² of `r sprintf("%.3f", r2_att$mcfadden)` (Nagelkerke `r sprintf("%.3f", r2_att$nagelkerke)`). The Hosmer-Lemeshow test showed no lack of fit (`r pfmt(hl_att$p.value)`). Discrimination was acceptable (AUC `r sprintf("%.3f", pROC::auc(roc_att))`, 95% CI `r sprintf("%.3f to %.3f", roc_att$ci[1], roc_att$ci[3])`; optimism-corrected `r sprintf("%.3f", val_tbl_att$corrected[val_tbl_att$index == "AUC (from Dxy)"])`), and the Brier score was `r sprintf("%.3f", brier(m_att))`, compared with `r sprintf("%.3f", brier_null_att)` for prevalence alone. The optimism-corrected calibration slope of `r sprintf("%.2f", val_tbl_att$corrected[val_tbl_att$index == "Slope"])` shows substantial overfitting, as expected with EPV below 5: the odds ratios are probably too large for new data. Adding the knowledge × treated OKU interaction did not improve fit (@atbl-table5-att). The main-effects attitude model is preferred.
+

@@ -1,0 +1,183 @@
+```{r}
+#| label: fig-linear-diag
+#| fig-cap: "Linear Model 2 diagnostic plots: residuals vs fitted (linearity), normal Q-Q (normality), scale-location (equal variance) and residuals vs leverage (influence)"
+#| fig-height: 7
+
+par(mfrow = c(2, 2))
+plot(lin_m2)
+par(mfrow = c(1, 1))
+```
+
+```{r}
+#| label: fig-linear-diag-m1
+#| fig-cap: "Linear Model 1 (main effects) diagnostic plots, for comparison with Model 2: residuals vs fitted, normal Q-Q, scale-location and residuals vs leverage"
+#| fig-height: 7
+
+par(mfrow = c(2, 2))
+plot(lin_m1)
+par(mfrow = c(1, 1))
+```
+
+```{r}
+#| label: fig-linear-resid-covariates
+#| fig-cap: "Linear Model 2: residuals against each continuous covariate, with a loess smoother"
+#| fig-height: 4
+
+lin_aug <- augment(lin_m2)
+
+lin_aug %>%
+  pivot_longer(c(years_working, phys_activity)) %>%
+  ggplot(aes(value, .resid)) +
+  geom_point(alpha = 0.4) +
+  geom_hline(yintercept = 0, linetype = "dashed") +
+  geom_smooth(method = "loess", se = FALSE, colour = "red") +
+  facet_wrap(~ name, scales = "free_x") +
+  labs(x = NULL, y = "Residual")
+```
+
+```{r}
+#| label: tbl-linear-tests
+#| tbl-cap: "Linear Model 2: formal assumption tests"
+
+# Linearity: add squared terms (activity curvature allowed to differ by obesity)
+# and test them together with a partial F test
+lin_m2_quad <- update(lin_m2, . ~ . + I(years_working^2) + I(phys_activity^2) +
+                        I(phys_activity^2):obesity)
+lin_quad <- anova(lin_m2, lin_m2_quad)
+
+sw <- shapiro.test(residuals(lin_m2))
+bp <- bptest(lin_m2)
+dw <- dwtest(lin_m2)
+
+tibble(
+  Assumption = c("Linearity", "Normality of residuals", "Homoscedasticity", "Independence"),
+  Test = c("Partial F test of squared terms", "Shapiro-Wilk", "Breusch-Pagan", "Durbin-Watson"),
+  Statistic = c(lin_quad$F[2], sw$statistic, bp$statistic, dw$statistic),
+  `p value` = c(lin_quad$`Pr(>F)`[2], sw$p.value, bp$p.value, dw$p.value),
+  Conclusion = if_else(`p value` < 0.05, "Violated", "Not violated")
+) %>%
+  kable(digits = 3)
+```
+
+- **Linearity:** the residuals scatter randomly around zero against the fitted values and each covariate, and the loess lines are flat. A formal test agrees: adding squared terms for years working and physical activity (with the activity curve allowed to differ by obesity) does not improve the model (partial F = `r round(lin_quad$F[2], 2)` on `r lin_quad$Df[2]` and `r lin_quad$Res.Df[2]` df, p = `r round(lin_quad$"Pr(>F)"[2], 3)`). Linearity holds.
+- **Normality:** the Q-Q plot follows the line and Shapiro-Wilk gives p = `r round(sw$p.value, 3)`, so the residuals are approximately normal.
+- **Homoscedasticity:** the scale-location plot is flat and Breusch-Pagan gives p = `r round(bp$p.value, 3)`, so the variance is constant.
+- **Independence:** each row is a different, independently simulated worker. Durbin-Watson = `r round(dw$statistic, 2)` (close to 2, p = `r round(dw$p.value, 3)`) shows no autocorrelation.
+
+The diagnostic plots and tests showed **no clear departures from the model assumptions** in this sample, which is expected because the data were generated from a normal linear model.
+
+```{r}
+#| label: linear-m1-checks
+#| code-summary: "Model 1 assumption tests, and residual trends by obesity group"
+
+m1_sw <- shapiro.test(residuals(lin_m1))
+m1_bp <- bptest(lin_m1)
+m1_dw <- dwtest(lin_m1)
+m1_quad <- anova(lin_m1, update(lin_m1, . ~ . + I(years_working^2) + I(phys_activity^2)))
+m1_res <- residuals(lin_m1)
+m1_r_obese <- cor(m1_res[dataset1$obesity == "obese"],
+                  dataset1$phys_activity[dataset1$obesity == "obese"])
+m1_r_nonobese <- cor(m1_res[dataset1$obesity == "not obese"],
+                     dataset1$phys_activity[dataset1$obesity == "not obese"])
+```
+
+**Model 1 (main effects)** was checked the same way (@fig-linear-diag-m1). Its overall tests also look acceptable: squared terms p = `r round(m1_quad$"Pr(>F)"[2], 3)`, Shapiro-Wilk p = `r round(m1_sw$p.value, 3)`, Breusch-Pagan p = `r round(m1_bp$p.value, 3)` and Durbin-Watson = `r round(m1_dw$statistic, 2)`. However, these overall checks miss one problem: within each obesity group, Model 1's residuals still trend with physical activity, upwards in obese workers (r = `r round(m1_r_obese, 2)`) and downwards in non-obese workers (r = `r round(m1_r_nonobese, 2)`). This is the pattern expected when an interaction is left out: one common activity slope is too flat for obese workers and too steep for non-obese workers. Model 2 fits a separate slope for each group, so this trend disappears by design; together with its significantly better fit (partial F test p < 0.001), this shows that **Model 2 is the better-specified model**.
+
+
+### Influential analysis
+
+Cut-offs used: **Cook's distance** > 4/n = `r round(4/400, 4)`; **|DFBETAS|** > 2/√n = `r round(2/sqrt(400), 3)`; **leverage** > 2(k+1)/n = `r round(2 * 5 / 400, 3)` (n = 400, k = 4 model terms).
+
+```{r}
+#| label: influence-function
+#| code-summary: "Helper: influence measures for a model"
+
+influence_table <- function(model) {
+  n <- nobs(model)
+  k <- length(coef(model)) - 1
+  dfb <- dfbetas(model)
+  tibble(
+    id = seq_len(n),
+    cooks = cooks.distance(model),
+    leverage = hatvalues(model),
+    max_dfbetas = apply(abs(dfb), 1, max),
+    dfbetas_interaction = dfb[, ncol(dfb)],
+    lev_cut = 2 * (k + 1) / n
+  ) %>%
+    mutate(flag_cooks = cooks > 4 / n,
+           flag_leverage = leverage > lev_cut,
+           flag_dfbetas = max_dfbetas > 2 / sqrt(n))
+}
+
+infl_lin <- influence_table(lin_m2)
+```
+
+```{r}
+#| label: tbl-influence-counts
+#| tbl-cap: "Linear Model 2: number of observations flagged by each influence measure"
+
+infl_lin %>%
+  summarise(`Cook's D > 4/n` = sum(flag_cooks),
+            `Leverage > 2(k+1)/n` = sum(flag_leverage),
+            `|DFBETAS| > 2/sqrt(n)` = sum(flag_dfbetas),
+            `Cook's D and leverage` = sum(flag_cooks & flag_leverage)) %>%
+  kable()
+```
+
+```{r}
+#| label: fig-influence
+#| fig-cap: "Linear Model 2 influence plots: Cook's distance (top), DFBETAS for the interaction term (middle) and leverage (bottom). Dashed lines show the cut-offs; red points are flagged"
+#| fig-height: 8
+
+n_lin <- nrow(infl_lin)
+p1 <- ggplot(infl_lin, aes(id, cooks, colour = flag_cooks)) +
+  geom_segment(aes(xend = id, yend = 0)) +
+  geom_hline(yintercept = 4 / n_lin, linetype = "dashed") +
+  labs(x = NULL, y = "Cook's D")
+p2 <- ggplot(infl_lin, aes(id, dfbetas_interaction,
+                           colour = abs(dfbetas_interaction) > 2 / sqrt(n_lin))) +
+  geom_point(size = 1) +
+  geom_hline(yintercept = c(-2, 2) / sqrt(n_lin), linetype = "dashed") +
+  labs(x = NULL, y = "DFBETAS (interaction)")
+p3 <- ggplot(infl_lin, aes(id, leverage, colour = flag_leverage)) +
+  geom_point(size = 1) +
+  geom_hline(yintercept = infl_lin$lev_cut[1], linetype = "dashed") +
+  labs(x = "Observation", y = "Leverage")
+(p1 / p2 / p3) &
+  scale_colour_manual(values = c(`FALSE` = "grey50", `TRUE` = "red"), guide = "none")
+```
+
+```{r}
+#| label: tbl-top-influential
+#| tbl-cap: "Linear Model 2: five most influential workers by Cook's distance"
+
+infl_lin %>% slice_max(cooks, n = 5) %>%
+  left_join(dataset1, by = "id") %>%
+  select(id, qol, years_working, phys_activity, obesity, cooks, leverage, max_dfbetas) %>%
+  kable(digits = 3)
+```
+
+#### Impact of influential points: refit without them
+
+```{r}
+#| label: tbl-sensitivity
+#| tbl-cap: "Linear Model 2 coefficients with all data and without observations flagged by Cook's distance"
+
+lin_m2_drop <- update(lin_m2, data = dataset1 %>% filter(!infl_lin$flag_cooks))
+
+tibble(term = names(coef(lin_m2)),
+       `All data` = coef(lin_m2),
+       `Without flagged` = coef(lin_m2_drop)) %>%
+  kable(digits = 3)
+```
+
+No single point dominates the model: the largest Cook's distance is `r round(max(infl_lin$cooks), 3)`, far below 1. Many points pass the DFBETAS cut-off because 2/√n is a strict rule at this sample size. Removing the `r sum(infl_lin$flag_cooks)` observations flagged by Cook's distance changes the coefficients only slightly: the interaction moves from `r round(coef(lin_m2)[5], 2)` to `r round(coef(lin_m2_drop)[5], 2)`. The linear results are **robust**.
+
+**Remedial measures** we would consider:
+
+1. Check flagged records for data-entry errors (not applicable here: Dataset 1 is simulated and valid by construction).
+2. Report the analysis with and without influential points, as above.
+3. Use heteroscedasticity-robust standard errors or robust regression if a few points were driving the results (an HC3 check is reported in Part E).
+4. Centre continuous covariates when interaction terms are present, to reduce structural collinearity.
+
+The main results are retained **on all data**, with the sensitivity analysis reported.

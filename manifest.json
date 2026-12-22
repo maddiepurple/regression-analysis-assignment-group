@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "locale": "en_MY",
+  "platform": "4.5.1",
+  "metadata": {
+    "appmode": "static",
+    "primary_rmd": null,
+    "primary_html": "regression_assignment.html",
+    "content_category": null,
+    "has_parameters": false
+  },
+  "packages": null,
+  "files": {
+    "regression_assignment.html": {
+      "checksum": "a72218b8346feed20f4c91ba5804620c"
+    }
+  },
+  "users": null
+}
