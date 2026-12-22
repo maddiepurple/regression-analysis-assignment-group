@@ -2,8 +2,7 @@
 # 01_generate_data.R
 # Part A: simulate Dataset 1 (400 observations) for linear regression
 #   outcome: qol (0-100), with a phys_activity x obesity interaction
-# (Dataset 2 for logistic regression uses real MPH dissertation data instead:
-#  see R/00_prepare_sleep_data.R)
+# (Dataset 2 for logistic regression is the real HPUSM survey: see R/logistic/)
 # Code drafted with generative AI (Claude, Anthropic) and checked by the group.
 # =============================================================================
 

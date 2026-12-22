@@ -2,7 +2,7 @@
 
 ## No simulated data
 
-This project analyses a **real dataset** supplied by the group (`FINALIZED DATA KA IDA.sav`). No data were simulated, so there is no outcome-generating mechanism, seed or simulation parameter to report. The script `R/01_generate_data.R` keeps its name because the assignment's required structure lists it. It does three things:
+This project analyses a **real dataset** supplied by the group (`FINALIZED DATA KA IDA.sav`). No data were simulated, so there is no outcome-generating mechanism, seed or simulation parameter to report. The script `R/logistic/01_generate_data.R` keeps its name because the assignment's required structure lists it. It does three things:
 
 1. Records the MD5 checksum of the untouched raw file in `data/raw/RAW_FILE_CHECKSUM.txt`, so any later change to it can be detected.
 2. Writes a plain CSV copy of all raw rows and columns (`data/raw/knowledge_raw.csv`, codes unchanged).
@@ -10,7 +10,7 @@ This project analyses a **real dataset** supplied by the group (`FINALIZED DATA 
 
 The raw `.sav` file is never modified.
 
-## Cleaning steps (`R/02_import_clean.R`)
+## Cleaning steps (`R/logistic/02_import_clean.R`)
 
 | Step | Decision | Reason |
 |---|---|---|

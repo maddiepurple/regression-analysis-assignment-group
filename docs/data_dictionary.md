@@ -1,7 +1,7 @@
 # Data dictionary
 
 Source file: `data/raw/FINALIZED DATA KA IDA.sav` (SPSS). Analysis file: `data/processed/knowledge_clean.csv` (and `.rds`, which keeps factor levels and labels).
-The SPSS variable and value labels are exported automatically to `docs/spss_codebook.csv` by `R/01_generate_data.R`.
+The SPSS variable and value labels are exported automatically to `docs/spss_codebook.csv` by `R/logistic/01_generate_data.R`.
 
 | Clean name | SPSS name | Type | Coding in analysis (reference first) | Role |
 |---|---|---|---|---|
