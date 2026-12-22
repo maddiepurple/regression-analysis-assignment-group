@@ -1,6 +1,4 @@
-### Appendix
-
-#### A. Reproducibility
+## A. Reproducibility {.unnumbered}
 
 Run `run_all.R` from the project root, or render this document, which runs the same scripts. The R session used to produce this report:
 
@@ -10,7 +8,7 @@ Run `run_all.R` from the project root, or render this document, which runs the s
 sessionInfo()
 ```
 
-#### B. Analysis scripts
+## B. Analysis scripts {.unnumbered}
 
 The full code of each script is shown below and is also in the `R/logistic/` folder of the repository.
 
@@ -94,7 +92,7 @@ The full code of each script is shown below and is also in the `R/logistic/` fol
 #| file: R/logistic/09_tables_figures.R
 ```
 
-#### C. Full model summaries
+## C. Full model summaries {.unnumbered}
 
 ```{r}
 #| label: model-summaries

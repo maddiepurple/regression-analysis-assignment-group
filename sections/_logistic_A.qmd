@@ -122,9 +122,15 @@ All validation checks passed (@stbl-cleaning): there are no duplicate IDs, no ou
 
 **Structural relationships found during inspection.** Age and years of service are almost the same information (r = `r sprintf("%.2f", cor_age_service)`). Every doctor has a degree (`r edu_by_prof["Degree and above", "Doctor"]` of `r sum(dat$prof_gp == "Doctor")`), so education and profession overlap heavily. The main model therefore uses age and profession, and the alternatives are tested in sensitivity analyses.
 
+::: {#stbl-structure}
+
 ```{r}
 #| label: show-clean-data
 #| code-fold: true
 dplyr::glimpse(dat)
 ```
+
+Structure of the cleaned analysis dataset: variables, types and first values
+
+:::
 

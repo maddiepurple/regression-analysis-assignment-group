@@ -6,7 +6,7 @@ Each predictor was entered alone in `glm(knowledge ~ predictor, family = binomia
 
 ```{r}
 #| label: tbl-table3
-#| tbl-cap: "Table 3. Univariable logistic regression results"
+#| tbl-cap: "Univariable logistic regression results"
 table3 |> gt::rm_header()
 ```
 
@@ -38,7 +38,7 @@ Each predictor, now including knowledge, was entered alone in `glm(attitude_bin 
 table3_att |> gt::rm_header()
 ```
 
-Univariable logistic regression of good attitude (attitude counterpart of Table 3)
+Univariable logistic regression of good attitude (attitude counterpart of @tbl-table3)
 
 :::
 
@@ -65,7 +65,7 @@ The multiple model includes age, gender, marital status, profession, department,
 
 ```{r}
 #| label: tbl-table4
-#| tbl-cap: "Table 4. Multiple logistic regression results (n = 258)"
+#| tbl-cap: "Multiple logistic regression results (n = 258)"
 table4 |> gt::rm_header()
 ```
 
@@ -128,7 +128,7 @@ Change from crude to adjusted odds ratios
 table4_att |> gt::rm_header()
 ```
 
-Multiple logistic regression of good attitude, n = 258 (attitude counterpart of Table 4)
+Multiple logistic regression of good attitude, n = 258 (attitude counterpart of @tbl-table4)
 
 :::
 
@@ -314,7 +314,7 @@ Four aspects of performance are distinguished [@steyerberg2019]:
 
 ```{r}
 #| label: tbl-table5
-#| tbl-cap: "Table 5. Logistic regression model comparison"
+#| tbl-cap: "Logistic regression model comparison"
 table5 |> gt::rm_header()
 ```
 
@@ -367,7 +367,7 @@ Bootstrap internal validation of the main model (500 resamples)
 table5_att |> gt::rm_header()
 ```
 
-Model comparison for the attitude outcome (attitude counterpart of Table 5)
+Model comparison for the attitude outcome (attitude counterpart of @tbl-table5)
 
 :::
 

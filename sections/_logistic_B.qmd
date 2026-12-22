@@ -38,13 +38,13 @@ Frequencies, proportions and percentages of categorical variables
 
 ```{r}
 #| label: tbl-table1
-#| tbl-cap: "Table 1. Overall characteristics of the respondents (n = 258)"
+#| tbl-cap: "Overall characteristics of the respondents (n = 258)"
 table1
 ```
 
 ```{r}
 #| label: tbl-table2
-#| tbl-cap: "Table 2. Characteristics by knowledge level (row percentages)"
+#| tbl-cap: "Characteristics by knowledge level (row percentages)"
 table2
 ```
 
@@ -61,7 +61,7 @@ Of the `r n_all` respondents, **`r sum(dat$attitude_bin == 1)` (`r pct(mean(dat$
 table2_att
 ```
 
-Characteristics, including knowledge, by attitude level (row percentages). Attitude counterpart of Table 2.
+Characteristics, including knowledge, by attitude level (row percentages). Attitude counterpart of @tbl-table2.
 
 :::
 
