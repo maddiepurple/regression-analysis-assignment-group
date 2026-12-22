@@ -2,7 +2,9 @@
 
 Group submission for GDT500 Analisa Pelbagai Variabel (Multivariable Analysis), Prof Kim.
 
-**Published report (Posit Connect Cloud):** link to be added
+**Published report (Posit Connect Cloud):** <https://01a29caa-0fe7-0161-9c43-e74e11f176df.share.connect.posit.cloud/>
+
+**GitHub repository:** <https://github.com/maddiepurple/regression-analysis-assignment-group>
 
 | Name | Matric number | Part |
 |---|---|---|
