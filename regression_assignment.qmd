@@ -118,53 +118,47 @@ This group report has two analyses, each organised by the assignment Parts A to 
 Each analysis fits a main-effects model and a model with interaction, checks the model assumptions and influential observations, and interprets the results [@musa2024; @katz2011; @kleinbaum2010; @hosmer2013].
 
 
-# Part A: Data Generation
+# Linear Regression: Dataset 1 (simulated)
 
-## Linear regression: Dataset 1 (simulated)
+## Part A: Data Generation
 
 {{< include sections/_linear_A.qmd >}}
 
-## Logistic regression: Dataset 2 (real survey data)
-
-{{< include sections/_logistic_A.qmd >}}
-
-# Part B: Exploratory Data Analysis
-
-## Linear regression (Dataset 1)
+## Part B: Exploratory Data Analysis
 
 {{< include sections/_linear_B.qmd >}}
 
-## Logistic regression (Dataset 2)
-
-{{< include sections/_logistic_B.qmd >}}
-
-# Part C: Regression Analysis
-
-## Linear regression (Dataset 1)
+## Part C: Regression Analysis
 
 {{< include sections/_linear_C.qmd >}}
 
-## Logistic regression (Dataset 2)
-
-{{< include sections/_logistic_C.qmd >}}
-
-# Part D: Model Checking
-
-## Linear regression (Model 2, with Model 1 for comparison)
+## Part D: Model Checking (Model 2, with Model 1 for comparison)
 
 {{< include sections/_linear_D.qmd >}}
 
-## Logistic regression
-
-{{< include sections/_logistic_D.qmd >}}
-
-# Part E: Results Presentation and Interpretation
-
-## Linear regression (Dataset 1)
+## Part E: Results Presentation and Interpretation
 
 {{< include sections/_linear_E.qmd >}}
 
-## Logistic regression (Dataset 2)
+# Logistic Regression: Dataset 2 (real survey data)
+
+## Part A: Data Generation
+
+{{< include sections/_logistic_A.qmd >}}
+
+## Part B: Exploratory Data Analysis
+
+{{< include sections/_logistic_B.qmd >}}
+
+## Part C: Regression Analysis
+
+{{< include sections/_logistic_C.qmd >}}
+
+## Part D: Model Checking
+
+{{< include sections/_logistic_D.qmd >}}
+
+## Part E: Results Presentation and Interpretation
 
 {{< include sections/_logistic_E.qmd >}}
 
