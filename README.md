@@ -38,7 +38,14 @@ docs/                        data generation notes, data dictionary, analysis pl
 references.bib               references
 run_all.R                    runs every script in order
 manifest.json                Posit Connect Cloud manifest (static HTML)
+EVALUATION.md                evaluation checklist and answer key
+.claude/skills/             RREAAAPP skill for this assignment
 ```
+
+## Evaluation
+
+- [EVALUATION.md](EVALUATION.md): step-by-step checklist to re-run, compare with another AI, and check p values, interpretation and diagnostics, with the answer key for both analyses.
+- [RREAAAPP skill](.claude/skills/rreaaapp-regression-group/SKILL.md): the Reason, Read, Explore, Assumptions, Analyze, Assessment, Presentation, Publish steps plus Evaluate, one line each.
 
 ## Reproduce
 
